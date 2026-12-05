@@ -1,36 +1,41 @@
 name: ibm-cp-automation
-version: 26.0.4
-description: Generated from CASE ibm-cp-automation version 26.0.4 on 2026-10-05 06:24:59
+version: 26.0.5
+description: Generated from CASE ibm-cp-automation version 26.0.5 on 2026-10-05 06:24:59
   PDT
 cases:
 - name: ibm-cp-automation
-  version: 26.0.4
+  version: 26.0.5
   launch: true
   catalogGeneration:
     ocMirror:
       disableMerge: true
 - name: ibm-bts-bundle
-  version: 1.0.41
+  version: 1.0.42
   catalogGeneration:
     ocMirror:
       disableMerge: true
 - name: ibm-cs-install
-  version: 4.19.4
+  version: 4.19.5
   catalogGeneration:
     ocMirror:
       disableMerge: true
 - name: ibm-cs-iam
-  version: 4.18.3
+  version: 4.18.4
   catalogGeneration:
     ocMirror:
       disableMerge: true 
 - name: ibm-events-operator
-  version: 5.2.1
+  version: 6.1.1
+  catalogGeneration:
+    ocMirror:
+      disableMerge: true
+- name: ibm-events-operator
+  version: 7.2.0
   catalogGeneration:
     ocMirror:
       disableMerge: true
 - name: ibm-opensearch-operator
-  version: 1.5.3
+  version: 1.5.7
   catalogGeneration:
     ocMirror:
       disableMerge: true
@@ -40,7 +45,7 @@ cases:
     ocMirror:
       disableMerge: true
 - name: ibm-cert-manager
-  version: 4.2.25
+  version: 4.2.26
   catalogGeneration:
     ocMirror:
       disableMerge: true
@@ -50,17 +55,17 @@ cases:
     ocMirror:
       disableMerge: true
 - name: ibm-licensing
-  version: 4.2.26
+  version: 4.2.27
   catalogGeneration:
     ocMirror:
       disableMerge: true
 - name: ibm-usage-metering
-  version: 1.0.9
+  version: 1.0.10
   catalogGeneration:
     ocMirror:
       disableMerge: true
 - name: ibm-pg-operator
-  version: 28.4.8
+  version: 28.4.11
   catalogGeneration:
     ocMirror:
       disableMerge: true
@@ -75,7 +80,7 @@ cases:
     ocMirror:
       disableMerge: true
 - name: ibm-content-cortex
-  version: 26.0.4
+  version: 26.0.5
   catalogGeneration:
     ocMirror:
       disableMerge: true

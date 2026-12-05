@@ -109,7 +109,7 @@ spec:
     images:
       keytool_init_container:
         repository: cp.icr.io/cp/cp4a/common/dba-keytool-initcontainer
-        tag: "26.0.0-IF004"
+        tag: "26.0.0-IF005"
 
     ## The platform to be deployed specified by the user.  Possible values are: OCP, ROKS, and other.  This is normally populated by the User script
     ## based on input from the user.
@@ -965,6 +965,21 @@ spec:
       # Default is empty list [], which uses Kubernetes defaults.
       tolerations: []
 
+      ## This can be used to schedule the CPE pods on dedicated nodes. It overrides ecm_configuration.node_affinity.
+      node_affinity:
+        #-------------------------------------
+        # custom_node_selector_match_expression will be added in node selector match expressions.
+        # It accepts array list inputs. You can assign multiple selector match expressions except (kubernetes.io/arch)
+        # Example value:
+        # - key: kubernetes.io/hostname
+        #   operator: In
+        #   values:
+        #     - worker0
+        #     - worker1
+        #     - worker3
+        #-------------------------------------
+        custom_node_selector_match_expression: []
+
       ## Rolling update settings for CPE deployment.  By default, max_unavailable is set to 99% and max_surge is set to 1.  This will help speeding up the CPE upgrade process.
       ## Valid values for max_unavailable are 0-100% or 0-<number of replicas>.  Valid values for max_surge are 0-100% or 0-<number of replicas>.
       rolling_update:
@@ -975,7 +990,7 @@ spec:
       image:
         ## The default repository is the IBM Entitled Registry.
         repository: cp.icr.io/cp/cp4a/fncm/cpe
-        tag: "26.0.0-IF004"
+        tag: "26.0.0-IF005"
 
         ## This will override the image pull policy in the shared_configuration.
         pull_policy: IfNotPresent
@@ -1059,6 +1074,11 @@ spec:
         ## If your JVM option contains double quotes then you need to escape it like this: jvm_customize_options="-Dsettings.navigator.default=logging.level={\"_value\":\"4\",\"_mergeOption\":\"replace\"}"
 
         jvm_customize_options:
+
+        ## Java DNS cache TTL in seconds (networkaddress.cache.ttl in java.security). If not set, the JVM default (30 seconds) is used.
+        ## Uncomment and set a value below 30 to refresh DNS records faster, for example: jvm_dns_cache_ttl: 10
+        ## Note: changing this value can have security implications (DNS spoofing exposure).
+        # jvm_dns_cache_ttl:
 
         ## Default JNDI name for GCD for non-XA data source
         gcd_jndi_name: FNGCDDS
@@ -1171,7 +1191,7 @@ spec:
         image:
           ## The default repository is the IBM Entitled Registry.
           repository: cp.icr.io/cp/cp4a/fncm/cpe-audit-log
-          tag: "26.0.0-IF004"
+          tag: "26.0.0-IF005"
           ## This will override the image pull policy in the shared_configuration.
           pull_policy: IfNotPresent
         initresources:
@@ -1271,7 +1291,7 @@ spec:
       #     pull_policy: IfNotPresent
       #     ## The default repository is the IBM Entitled Registry.
       #     repository: cp.icr.io/cp/cp4a/fncm/lscollector
-      #     tag: "26.0.0-IF004"
+      #     tag: "26.0.0-IF005"
       #   ## The initial resources (CPU, memory, and ephemeral storage) requests and limits.
       #   ## If more resources are needed, make the changes here to meet your requirement.
       #   resources:
@@ -1310,6 +1330,21 @@ spec:
       # Default is empty list [], which uses Kubernetes defaults.
       tolerations: []
 
+      ## This can be used to schedule the CSS pods on dedicated nodes. It overrides ecm_configuration.node_affinity.
+      node_affinity:
+        #-------------------------------------
+        # custom_node_selector_match_expression will be added in node selector match expressions.
+        # It accepts array list inputs. You can assign multiple selector match expressions except (kubernetes.io/arch)
+        # Example value:
+        # - key: kubernetes.io/hostname
+        #   operator: In
+        #   values:
+        #     - worker0
+        #     - worker1
+        #     - worker3
+        #-------------------------------------
+        custom_node_selector_match_expression: []
+
       ## The architecture of the cluster.  This is the default for Linux on x86 and should not be changed.
       arch:
         amd64: "3 - Most preferred"
@@ -1322,7 +1357,7 @@ spec:
       image:
         ## The default repository is the IBM Entitled Registry.
         repository: cp.icr.io/cp/cp4a/fncm/css
-        tag: "26.0.0-IF004"
+        tag: "26.0.0-IF005"
 
         ## This will override the image pull policy in the shared_configuration.
         pull_policy: IfNotPresent
@@ -1439,11 +1474,26 @@ spec:
       # Default is empty list [], which uses Kubernetes defaults.
       tolerations: []
 
+      ## This can be used to schedule the CMIS pods on dedicated nodes. It overrides ecm_configuration.node_affinity.
+      node_affinity:
+        #-------------------------------------
+        # custom_node_selector_match_expression will be added in node selector match expressions.
+        # It accepts array list inputs. You can assign multiple selector match expressions except (kubernetes.io/arch)
+        # Example value:
+        # - key: kubernetes.io/hostname
+        #   operator: In
+        #   values:
+        #     - worker0
+        #     - worker1
+        #     - worker3
+        #-------------------------------------
+        custom_node_selector_match_expression: []
+
       ## This is the image repository and tag that correspond to image registry, which is where the image will be pulled.
       image:
         ## The default repository is the IBM Entitled Registry.
         repository: cp.icr.io/cp/cp4a/fncm/cmis
-        tag: "26.0.0-IF004"
+        tag: "26.0.0-IF005"
 
         ## This will override the image pull policy in the shared_configuration.
         pull_policy: IfNotPresent
@@ -1464,7 +1514,6 @@ spec:
           memory: 1536Mi
           ephemeral_storage: 1Gi
 
-      tolerations: []
       ## Rolling update settings for CMIS deployment.
       ## By default, maxUnavailable is set to '25%' and maxSurge is set '1'. You can override these values by specifying max_unavailable and max_surge below. 
       ## The values can be defined as either a percentage (e.g., '25%') or an absolute number (e.g., 1).
@@ -1645,6 +1694,21 @@ spec:
       # Default is empty list [], which uses Kubernetes defaults.
       tolerations: []
 
+      ## This can be used to schedule the GraphQL pods on dedicated nodes. It overrides ecm_configuration.node_affinity.
+      node_affinity:
+        #-------------------------------------
+        # custom_node_selector_match_expression will be added in node selector match expressions.
+        # It accepts array list inputs. You can assign multiple selector match expressions except (kubernetes.io/arch)
+        # Example value:
+        # - key: kubernetes.io/hostname
+        #   operator: In
+        #   values:
+        #     - worker0
+        #     - worker1
+        #     - worker3
+        #-------------------------------------
+        custom_node_selector_match_expression: []
+
       ## The architecture of the cluster.  This is the default for Linux on x86 and should not be changed.
       arch:
         amd64: "3 - Most preferred"
@@ -1657,7 +1721,7 @@ spec:
       image:
         ## The default repository is the IBM Entitled Registry.
         repository: cp.icr.io/cp/cp4a/fncm/graphql
-        tag: "26.0.0-IF004"
+        tag: "26.0.0-IF005"
 
         ## This will override the image pull policy in the shared_configuration.
         pull_policy: IfNotPresent
@@ -1790,6 +1854,157 @@ spec:
       image_pull_secrets:
         name: "ibm-entitlement-key"
 
+    ###############################################
+    ## Start of configuration for External Share ##
+    ###############################################
+    es:
+      # Tolerations are specified in the pod specification to allow the pod to be scheduled on tainted nodes.
+      # Example, if you want to schedule the pod on a node with taints, you can add tolerations to the pod specification.
+      # tolerations:
+      #   - key: "component"
+      #     operator: "Equal"
+      #     value: "es"
+      #     effect: "NoSchedule"
+      # Default is empty list [], which uses Kubernetes defaults.
+      tolerations: []
+
+      ## This can be used to schedule the ES pods on dedicated nodes. It overrides ecm_configuration.node_affinity.
+      node_affinity:
+        #-------------------------------------
+        # custom_node_selector_match_expression will be added in node selector match expressions.
+        # It accepts array list inputs. You can assign multiple selector match expressions except (kubernetes.io/arch)
+        # Example value:
+        # - key: kubernetes.io/hostname
+        #   operator: In
+        #   values:
+        #     - worker0
+        #     - worker1
+        #     - worker3
+        #-------------------------------------
+        custom_node_selector_match_expression: []
+
+      ## The architecture of the cluster.  This is the default for Linux on x86 and should not be changed.
+      arch:
+        amd64: "3 - Most preferred"
+
+      ## The number of replicas or pods to be deployed.  The default is 1 replica and for high availability in a production env,
+      ## it is recommended to have 2 or more.
+      replica_count: 2
+
+      ## This is the image repository and tag that correspond to image registry, which is where the image will be pulled.
+      image:
+        ## The default repository is the IBM Entitled Registry.
+        repository: cp.icr.io/cp/cp4a/fncm/extshare
+        tag: "26.0.0-IF005"
+
+        ## This will override the image pull policy in the shared_configuration.
+        pull_policy: IfNotPresent
+
+      ## The initial resources (CPU, memory, and ephemeral storage) requests and limits.  If more resources are needed,
+      ## make the changes here to meet your requirement.
+      resources:
+        requests:
+          cpu: 500m
+          memory: 1536Mi
+          ephemeral_storage: 1Gi
+        limits:
+          cpu: 1
+          memory: 1536Mi
+          ephemeral_storage: 1Gi
+
+      ## By default "Autoscaling" is disabled (i.e., enabled: false).  If you enable auto_scaling (i.e., enabled: true), be sure to
+      ## provide values for max_replicas, min_replicas, and target_cpu_utilization_percentage.
+      auto_scaling:
+        enabled: false
+        max_replicas: "<Required>"
+        min_replicas: "<Required>"
+        ## This is the default cpu percentage before autoscaling occurs.
+        target_cpu_utilization_percentage: "<Required>"
+        ## Set this parameter (in percentage) if you want HPA  scales a deployment based on the average memory utilization 
+        target_memory_utilization_percentage: "<Required>"
+        ## Define scaleup/scaledown sections to control how fast and how often scaling happens. 
+        ## These sections are optional; if they are not defined, the default values are set.
+        scaleup:  # policy is Pod
+          # the maximum number of pods that the HPA is allowed to add during each periodSeconds interval, default value is 1
+          policies_pods_value: "<Optional>" 
+          # defines how often the HPA can apply a scaling action, default value is 15 (seconds)
+          policies_pods_period_seconds: "<Optional>" 
+          # cooldown window before applying scaleUp action, default value is 30 (seconds)
+          stabilization_window_seconds: "<Optional>"
+        scaledown:
+          # the maximum number of pods that the HPA is allowed to remove during each periodSeconds interval, default value is 1
+          policies_pods_value: "<Optional>"
+          # defines how often the HPA can apply a scaling action, default value is 15 (seconds)
+          policies_pods_period_seconds: "<Optional>"
+          # cooldown window before applying scaleDown action, default value is 300 (seconds)
+          stabilization_window_seconds: "<Optional>"
+
+      ## Below are the default External Share Production settings.  Make the necessary changes as you see fit.  Refer to Knowledge Center documentation for details.
+      es_production_setting:
+        time_zone: Etc/UTC
+
+        ## The initial use of available memory.
+        jvm_initial_heap_percentage: 40
+        ## The maximum percentage of available memory to use.
+        jvm_max_heap_percentage: 66
+
+        jvm_customize_options:
+        license_model: FNCM.PVUNonProd
+
+        # The license must be set to "accept" in order for the component to install.  This is the default value.
+        license: accept
+        allowed_origins:
+
+        # This section is optional and it takes a list of configmaps.
+        # A configmap can hold files or environment data but it cannot a mix of both.
+        # The volume_path is optional for a configmap that holds files as its data and if it's not specified,
+        # then the files will be mounted to the overrides directory.  If the configmap data holds environment variables
+        # then is_env is required and set it to true.
+        #
+        # custom_configmap:
+        #  - name: <name of configmap>
+        #    volume_path:  # optional
+        #  - name: <name of configmap>
+        #    is_env: # required if the configmap holds environment variables.
+
+      ## Enable/disable monitoring where metrics can be sent to Graphite or scraped by Prometheus
+      monitor_enabled: false
+      ## Enable/disable logging where logs can be sent to Elasticsearch.
+      logging_enabled: false
+
+      ## By default, the plugin for Graphite is enable to emit container metrics.
+      collectd_enable_plugin_write_graphite: false
+
+
+      ## Persistent Volume Claims for External Share.  If the storage_configuration in the shared_configuration is configured,
+      ## the Operator will create the PVC using the names below.
+      datavolume:
+        existing_pvc_for_es_cfgstore:
+          name: "es-cfgstore"
+          size: 1Gi
+        existing_pvc_for_es_logstore:
+          name: "es-logstore"
+          size: 1Gi
+
+      ## Default values for both rediness and liveness probes.  Modify these values to meet your requirements.
+      probe:
+        startup:
+          initial_delay_seconds: 180
+          period_seconds: 10
+          timeout_seconds: 10
+          failure_threshold: 6
+        readiness:
+          period_seconds: 10
+          timeout_seconds: 10
+          failure_threshold: 6
+        liveness:
+          period_seconds: 10
+          timeout_seconds: 5
+          failure_threshold: 6
+      ## Only use this parameter if you want to override the image_pull_secrets setting in the shared_configuration above.
+      image_pull_secrets:
+        name: "ibm-entitlement-key"
+
     #############################################
     ## Start of configuration for Task Manager ##
     #############################################
@@ -1804,6 +2019,21 @@ spec:
       # Default is empty list [], which uses Kubernetes defaults.
       tolerations: []
 
+      ## This can be used to schedule the TM pods on dedicated nodes. It overrides ecm_configuration.node_affinity.
+      node_affinity:
+        #-------------------------------------
+        # custom_node_selector_match_expression will be added in node selector match expressions.
+        # It accepts array list inputs. You can assign multiple selector match expressions except (kubernetes.io/arch)
+        # Example value:
+        # - key: kubernetes.io/hostname
+        #   operator: In
+        #   values:
+        #     - worker0
+        #     - worker1
+        #     - worker3
+        #-------------------------------------
+        custom_node_selector_match_expression: []
+
       ## The architecture of the cluster.  This is the default for Linux on x86 and should not be changed.
       arch:
         amd64: "3 - Most preferred"
@@ -1816,7 +2046,7 @@ spec:
       image:
         ## The default repository is the IBM Entitled Registry.
         repository: cp.icr.io/cp/cp4a/fncm/taskmgr
-        tag: "26.0.0-IF004"
+        tag: "26.0.0-IF005"
 
         ## This will override the image pull policy in the shared_configuration.
         pull_policy: IfNotPresent
@@ -1983,7 +2213,7 @@ spec:
     #    pull_policy: IfNotPresent
     #    ## The default repository is the IBM Entitled Registry.
     #    repository: cp.icr.io/cp/cp4a/fncm/lsreporter
-    #    tag: "26.0.0-IF004"
+    #    tag: "26.0.0-IF005"
     #   #  ## Below are the default LSReporter Production settings.
     #  ## Make the necessary changes as you see fit.
     #  product_settings:
@@ -2094,7 +2324,7 @@ spec:
     image:
       ## The default repository is the IBM Entitled Registry
       repository: cp.icr.io/cp/cp4a/ban/navigator
-      tag: "26.0.0-IF004"
+      tag: "26.0.0-IF005"
 
       ## This will override the image pull policy in the shared_configuration.
       pull_policy: IfNotPresent
@@ -2335,6 +2565,16 @@ spec:
     arch:
       amd64: "3 - Most preferred"
 
+    # Tolerations are specified in the pod specification to allow the pod to be scheduled on tainted nodes.
+    # Example, if you want to schedule the pod on a node with taints, you can add tolerations to the pod specification.
+    # tolerations:
+    #   - key: "component"
+    #     operator: "Equal"
+    #     value: "ccxmo"
+    #     effect: "NoSchedule"
+    # Default is empty list [], which uses Kubernetes defaults.
+    tolerations: []
+
     ## The number of replicas or pods to be deployed.  The default is 1 replica and for high availability in a production env,
     ## it is recommended to have 2 or more.
     replica_count: 2
@@ -2343,7 +2583,7 @@ spec:
     image:
       ## The default repository is the IBM Entitled Registry
       repository: cp.icr.io/cp/cp4a/ban/ccxmo
-      tag: "26.0.0-IF004"
+      tag: "26.0.0-IF005"
 
       ## This will override the image pull policy in the shared_configuration.
       pull_policy: IfNotPresent
@@ -2726,7 +2966,7 @@ spec:
 
     image:
       repository: cp.icr.io/cp/cp4a/ier/ier
-      tag: "26.0.0-IF004"
+      tag: "26.0.0-IF005"
       pull_policy: IfNotPresent
     ier_secret_name: ibm-ier-secret
     # Logging for workloads
@@ -2885,7 +3125,7 @@ spec:
     image:
       ## The default repository is the IBM Entitled Registry
       repository: cp.icr.io/cp/cp4a/iccsap/iccsap
-      tag: "26.0.0-IF004"
+      tag: "26.0.0-IF005"
 
       ## This will override the image pull policy in the shared_configuration.
       pull_policy: IfNotPresent

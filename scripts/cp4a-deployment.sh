@@ -1118,14 +1118,13 @@ function select_pattern(){
     if [[ "${PLATFORM_SELECTED}" == "other" ]]; then
         if [[ "$(echo "$DEPLOYMENT_TYPE" | tr '[:upper:]' '[:lower:]')" == "starter" ]];
         then
-            options=("Content Cortex Essentials" "Operational Decision Manager" "Decision Intelligence Client Managed Software" "Business Automation Application" "Business Automation Workflow Authoring and Automation Workstream Services" "IBM Automation Document Processing")
-            options_cr_val=("content" "decisions" "decisions_ads" "application" "workflow-workstreams" "document_processing")
+            options=("Content Cortex Essentials" "Operational Decision Manager" "Decision Intelligence Client Managed Software" "Business Automation Application" "Business Automation Workflow Authoring and Automation Workstream Services")
+            options_cr_val=("content" "decisions" "decisions_ads" "application" "workflow-workstreams")
             foundation_0=("BAN" "RR")                 # Foundation for Content Cortex Essentials
             foundation_1=("BAN" "RR")                # Foundation for Operational Decision Manager
             foundation_2=("BAN" "RR" "UMS")     # Foundation for Decision Intelligence Client Managed Software
             foundation_3=("RR" "UMS" "BAS")     # Foundation for Business Automation Applications (full)
             foundation_4=("RR" "UMS" "AE" "BAS")           # Foundation for Business Automation Workflow and workstreams(Demo)
-            foundation_5=("BAN" "RR" "AE" "BAS" "UMS")  # Foundation for IBM Automation Document Processing
         else
             options=("Content Cortex Essentials" "Operational Decision Manager" "Decision Intelligence Client Managed Software" "Business Automation Application" "Business Automation Workflow" "(a) Workflow Authoring" "(b) Workflow Runtime" "Automation Workstream Services" "IBM Automation Document Processing" "(a) Development Environment" "(b) Runtime Environment" "Workflow Process Service Authoring")
             options_cr_val=("content" "decisions" "decisions_ads" "application" "workflow" "workflow-authoring" "workflow-runtime" "workstreams" "document_processing" "document_processing_designer" "document_processing_runtime" "workflow-process-service")
@@ -1146,14 +1145,13 @@ function select_pattern(){
     else
         if [[ "$(echo "$DEPLOYMENT_TYPE" | tr '[:upper:]' '[:lower:]')" == "starter" ]];
         then
-            options=("Content Cortex Essentials" "Operational Decision Manager" "Decision Intelligence Client Managed Software" "Business Automation Application" "Business Automation Workflow Authoring and Automation Workstream Services" "IBM Automation Document Processing")
-            options_cr_val=("content" "decisions" "decisions_ads" "application" "workflow-workstreams" "document_processing")
+            options=("Content Cortex Essentials" "Operational Decision Manager" "Decision Intelligence Client Managed Software" "Business Automation Application" "Business Automation Workflow Authoring and Automation Workstream Services")
+            options_cr_val=("content" "decisions" "decisions_ads" "application" "workflow-workstreams")
             foundation_0=("BAN" "RR")                 # Foundation for Content Cortex Essentials
             foundation_1=("BAN" "RR")                # Foundation for Operational Decision Manager
             foundation_2=("BAN" "RR")     # Foundation for Decision Intelligence Client Managed Software
             foundation_3=("RR" "BAS")     # Foundation for Business Automation Applications (full)
             foundation_4=("RR" "AE" "BAS")           # Foundation for Business Automation Workflow and workstreams(Demo)
-            foundation_5=("BAN" "RR" "AE" "BAS")  # Foundation for IBM Automation Document Processing
         else
             options=("Content Cortex Essentials" "Operational Decision Manager" "Decision Intelligence Client Managed Software" "Business Automation Application" "Business Automation Workflow" "(a) Workflow Authoring" "(b) Workflow Runtime" "Automation Workstream Services" "IBM Automation Document Processing" "(a) Development Environment" "(b) Runtime Environment" "Workflow Process Service Authoring")
             options_cr_val=("content" "decisions" "decisions_ads" "application" "workflow" "workflow-authoring" "workflow-runtime" "workstreams" "document_processing" "document_processing_designer" "document_processing_runtime" "workflow-process-service")
@@ -1178,7 +1176,6 @@ function select_pattern(){
     pattern_starter_tips="\x1B[1mInfo: Business Automation Navigator will be automatically installed in the environment as it is part of the Cloud Pak for Business Automation foundation platform. \n\nTips: After you make your first selection you will be able to make additional selections since you can combine multiple selections.\n\x1B[0m"
     pattern_production_tips="\x1B[1mInfo: Business Automation Navigator will be automatically installed in the environment as it is part of the Cloud Pak for Business Automation foundation platform. \n\nTips: After you make your first selection you will be able to make additional selections since you can combine multiple selections.\n\x1B[0m"
     baw_iaws_tips="\x1B[1mInfo: Note that Business Automation Workflow Authoring (5a) cannot be installed together with Automation Workstream Services (6). However, Business Automation Workflow Runtime (5b) can be installed together with Automation Workstream Services (6).\n\x1B[0m"
-    linux_starter_tips="\x1B[33;5m[ATTENTION]: \x1B[0m\x1B[1;31mIBM Automation Document Processing (6) does NOT support a cluster running a Linux on Z (s390x) or Power (ppc64le) architecture.\n\x1B[0m"
     linux_production_tips="\x1B[33;5m[ATTENTION]: \x1B[0m\x1B[1;31mIBM Automation Document Processing (7a/7b) does NOT support a cluster running a Linux on Z (s390x) or Power (ppc64le) architecture.\n\x1B[0m"
     content_deployed_tips="\x1B[33;5m[ATTENTION]: \x1B[0m\x1B[1;31m\"Content Cortex Essentials\" can not be selected because one Content (Kind: content.icp4a.ibm.com) custom resource was deployed.\n\x1B[0m"
     indexof() {
@@ -1353,7 +1350,6 @@ function select_pattern(){
             fi
         else
             printf '%b\n' "${pattern_starter_tips}"
-            printf '%b\n' "${linux_starter_tips}"
         fi
         # Show different tips according components select or unselect
         containsElement "(Selected)" "${choices_pattern[@]}"
@@ -2883,7 +2879,7 @@ function select_deployment_type(){
         printf '%b\n' "\x1B[1mWhat type of deployment is being performed?\x1B[0m"
 
         COLUMNS=12
-        options=("Starter" "Production")
+        options=("Starter (Deprecated)" "Production")
         if [ -z "$existing_deployment_type" ]; then
             if [[ $CP4BA_DEPLOYMENT_TYPE != ""  ]]; then
                 DEPLOYMENT_TYPE=$CP4BA_DEPLOYMENT_TYPE
@@ -2900,7 +2896,7 @@ function select_deployment_type(){
                 select opt in "${options[@]}"
                     do
                         case $opt in
-                            "Starter")
+                            "Starter (Deprecated)")
                                 DEPLOYMENT_TYPE="starter"
                                 break
                                 ;;
@@ -8599,11 +8595,18 @@ function run_wfps_edb_backup() {
 
     if [[ -n "$wfps_edb_cluster" ]]; then
         info "WfPS Runtime EDB cluster detected: $wfps_edb_cluster"
+        info "Scaling down WfPS operator before backup to prevent reconciliation conflicts..."
+        ${CLI_CMD} scale --replicas=0 deployment ibm-cp4a-wfps-operator -n "${TEMP_OPERATOR_PROJECT_NAME:-$CP4BA_OPERATOR_NS}" >/dev/null 2>&1 || true
+        ${CLI_CMD} scale --replicas=0 deployment ibm-cp4a-wfps-operator-controller-manager -n "${TEMP_OPERATOR_PROJECT_NAME:-$CP4BA_OPERATOR_NS}" >/dev/null 2>&1 || true
         info "Running WfPS EDB to IBM CloudNativePG backup before operator upgrade..."
         backup_dir="/tmp/wfps_migration_backup"
         printf "\n"
         if bash "${scripts_dir}/wfps-migrate-edb-to-cnpg.sh" -m backup -n "$ns" -d "$backup_dir"; then
             success "WfPS EDB backup completed successfully."
+            # Clean up old EDB cluster object, jobs and services so CNPG can provision cleanly from scratch (DBACLD-276710)
+            ${CLI_CMD} delete cluster.postgresql.k8s.enterprisedb.io "$wfps_edb_cluster" -n "$ns" --ignore-not-found >/dev/null 2>&1 || true
+            ${CLI_CMD} delete job "${wfps_edb_cluster}-1-initdb" -n "$ns" --ignore-not-found >/dev/null 2>&1 || true
+            ${CLI_CMD} delete svc "${wfps_edb_cluster}-r" "${wfps_edb_cluster}-rw" "${wfps_edb_cluster}-ro" "${wfps_edb_cluster}-any" -n "$ns" --ignore-not-found >/dev/null 2>&1 || true
             # Record migration state in a ConfigMap so upgradeDeploymentStatus can find it
             # regardless of which machine or session runs the restore step.
             ${CLI_CMD} apply -f - >/dev/null 2>&1 <<EOF
@@ -9243,6 +9246,22 @@ if [ "$RUNTIME_MODE" == "upgradeOperator" ]; then
     if [[ "${EXISTING_PATTERN_ARR[@]} " =~ "decisions" ]]; then
         create_odm_keystore_secret_for_upgrade "$CP4BA_SERVICES_NS" "$top_level_cr_details_location"
     fi
+
+    ############## Start - Check ibm-events-v1-conversion RBAC prerequisite ##############
+    # The Events Operator must be upgraded from v5.2.1 to v7.x when the deployment includes
+    # BAI, WfPS, Decisions, or Kafka.  The CRD conversion job requires a ClusterRole and
+    # ClusterRoleBinding (ibm-events-v1-conversion) that can only be applied by a cluster
+    # administrator.  check_ibm_events_v1_conversion_rbac() verifies they exist and exits
+    # with instructions if they do not — it never attempts to apply them itself.
+    if [[ (" ${EXISTING_OPT_COMPONENT_ARR[@]} " =~ "bai") || \
+          (" ${EXISTING_OPT_COMPONENT_ARR[@]} " =~ "kafka") || \
+          (" ${EXISTING_OPT_COMPONENT_ARR[@]} " =~ "wfps_authoring") || \
+          (" ${EXISTING_PATTERN_ARR[@]} " =~ "decisions") || \
+          (" ${EXISTING_PATTERN_ARR[@]} " =~ "workflow-process-service") || \
+          $bai_flag == "true" ]]; then
+        check_ibm_events_v1_conversion_rbac "$CP4BA_OPERATOR_NS"
+    fi
+    ############## End - Check ibm-events-v1-conversion RBAC prerequisite ##############
 
     info "Starting to upgrade CP4BA operators and IBM Cloud Pak foundational services"
 
@@ -10480,12 +10499,11 @@ if [ "$RUNTIME_MODE" == "upgradeOperator" ]; then
             # This section integrates the migration directly into upgradeOperator mode
             # using ConfigMap-based state tracking for resumability
             if is_edb_detected "$CP4BA_SERVICES_NS"; then
+                info " CP4BA Operators will be shut down before executing the EDB to CNPG migration."
+                shutdown_operator $TEMP_OPERATOR_PROJECT_NAME
+                printf "\n"
                 # Only proceed with migration if postgres-cp4ba instance is detected
                 if [[ "$CP4BA_EDB_INSTANCE_DETECTED" == "true" ]]; then
-
-                    info " CP4BA Operators with be shut down before executing the EDB to CNPG migration."
-                    shutdown_operator $TEMP_OPERATOR_PROJECT_NAME
-                    printf "\n"
                     # Call the EDB migration handler function
                     if ! handle_edb_migration_process "$CP4BA_SERVICES_NS" "$CP4BA_OPERATOR_NS" "$top_level_cr_kind"; then
                         # Migration not complete, exit to allow retry
@@ -10567,7 +10585,7 @@ if [ "$RUNTIME_MODE" == "upgradeOperator" ]; then
                                 fi
                             done
 
-                            if [[ "$newer_exists" == "true" ]]; then
+                            if [[ "$newer_exists" == "true" ]] && ! is_catalog_source_in_use "$old_catalog" "$CLEANUP_NAMESPACE"; then
                                 info "Deleting old catalog source: $old_catalog from namespace: $CLEANUP_NAMESPACE"
                                 ${CLI_CMD} delete catalogsource "$old_catalog" -n "$CLEANUP_NAMESPACE" --ignore-not-found >&3 2>&3
                                 if [ $? -eq 0 ]; then
@@ -11132,6 +11150,12 @@ if [[ "$RUNTIME_MODE" == "upgradeDeploymentStatus" ]]; then
         -n "$CP4BA_SERVICES_NS" \
         -o jsonpath='{.data.migration-pending}' 2>/dev/null || echo "")
     if [[ "$_wfps_bounce_needed" == "true" ]]; then
+        # Ensure any old EDB cluster object is removed (DBACLD-276710)
+        _wfps_clusters=$(${CLI_CMD} get wfpsruntimes.icp4a.ibm.com -n "$CP4BA_SERVICES_NS" --no-headers -o custom-columns=":metadata.name" 2>/dev/null || echo "")
+        for _wfps_c in $_wfps_clusters; do
+            ${CLI_CMD} delete cluster.postgresql.k8s.enterprisedb.io "${_wfps_c}-postgre" -n "$CP4BA_SERVICES_NS" --ignore-not-found >/dev/null 2>&1 || true
+        done
+
         wfps_op_pod=$(${CLI_CMD} get pod -n "$TARGET_PROJECT_NAME" \
             --no-headers --ignore-not-found 2>/dev/null \
             | awk '{print $1}' | grep "^ibm-cp4a-wfps-operator-" | head -n 1 || true)
@@ -11275,8 +11299,63 @@ if [[ "$RUNTIME_MODE" == "upgradeDeploymentStatus" ]]; then
             # If operator pod not found yet (still starting up), keep flag false and retry next iteration
         fi
 
+        ############## Start - WfPS EDB to CNPG Restore Integration ##############
+        # Run the restore check every monitoring loop iteration, not just after all components are
+        # Done. WfPS Deployment stays "In Progress" until it has data in the CNPG cluster, so
+        # gating the restore behind check_if_all_components_are_ready creates a deadlock:
+        #   WfPS needs restore → restore needs all-Done → all-Done needs WfPS ready.
+        # Running the restore here (before the all-ready check) breaks that cycle:
+        #   CNPG cluster becomes ready → restore runs → WfPS starts → WfPS becomes Done → all-Done.
+        # The wfps_restore_done flag ensures the restore only runs once per script invocation.
+        if [[ "${wfps_restore_done:-false}" != "true" ]]; then
+            wfps_migration_pending=$(${CLI_CMD} get configmap wfps-edb-cnpg-migration-state \
+                -n "$CP4BA_SERVICES_NS" \
+                -o jsonpath='{.data.migration-pending}' 2>/dev/null || echo "")
+            if [[ "$wfps_migration_pending" == "true" ]]; then
+                wfps_backup_dir=$(${CLI_CMD} get configmap wfps-edb-cnpg-migration-state \
+                    -n "$CP4BA_SERVICES_NS" \
+                    -o jsonpath='{.data.backup-directory}' 2>/dev/null || echo "/tmp/wfps_migration_backup")
+
+                # Discover the CNPG cluster and check readyInstances — non-blocking, checked
+                # each monitoring loop pass (every REFRESH_INTERVAL seconds).
+                wfps_cnpg_cluster=$(${CLI_CMD} get clusters.pg.ibm.com -n "$CP4BA_SERVICES_NS" \
+                    --no-headers --ignore-not-found 2>/dev/null \
+                    | awk '{print $1}' | grep -E -- "-postgre$" | grep -v "^postgres-cp4ba$" | head -n 1 || true)
+
+                if [[ -n "$wfps_cnpg_cluster" ]]; then
+                    wfps_cnpg_ready_instances=$(${CLI_CMD} get clusters.pg.ibm.com "$wfps_cnpg_cluster" \
+                        -n "$CP4BA_SERVICES_NS" \
+                        -o jsonpath='{.status.readyInstances}' 2>/dev/null || echo "0")
+
+                    if [[ "${wfps_cnpg_ready_instances:-0}" -ge 1 ]]; then
+                        info "WfPS IBM PG cluster '$wfps_cnpg_cluster' is ready (readyInstances=${wfps_cnpg_ready_instances}). Running EDB→CNPG restore..."
+                        printf "\n"
+                        if bash "${CUR_DIR}/wfps-migrate-edb-to-cnpg.sh" -m restore -n "$CP4BA_SERVICES_NS" -d "$wfps_backup_dir"; then
+                            success "WfPS EDB restore completed successfully."
+                            # Clear the migration-pending flag so re-runs of upgradeDeploymentStatus
+                            # don't trigger a second restore
+                            ${CLI_CMD} patch configmap wfps-edb-cnpg-migration-state \
+                                -n "$CP4BA_SERVICES_NS" \
+                                --type merge \
+                                -p '{"data":{"migration-pending":"false"}}' >/dev/null 2>&1 || true
+                            wfps_restore_done=true
+                        else
+                            warning "WfPS EDB restore encountered an issue. Will retry next loop or run manually:"
+                            warning "  ${CUR_DIR}/wfps-migrate-edb-to-cnpg.sh -m restore -n $CP4BA_SERVICES_NS -d $wfps_backup_dir"
+                        fi
+                        printf "\n"
+                    else
+                        info "[WfPS restore] Cluster '$wfps_cnpg_cluster' found but not yet ready (readyInstances=${wfps_cnpg_ready_instances:-0}). Will check again next loop..."
+                    fi
+                else
+                    info "[WfPS restore] CNPG cluster not yet provisioned by WfPS operator. Will check again next loop..."
+                fi
+            fi
+        fi
+        ############## End - WfPS EDB to CNPG Restore Integration ##############
         # Get and display the upgrade status
         show_cp4ba_upgrade_status
+        show_events_operator_status "$CP4BA_OPERATOR_NS"
 
         # Display manual patch steps if needed
         # This gets displayed in case the patch by the operator does not work
@@ -11358,6 +11437,7 @@ if [[ "$RUNTIME_MODE" == "upgradeDeploymentStatus" ]]; then
                 wfps_pg_ready=false
                 wfps_cnpg_cluster=""
                 wfps_cnpg_ready_instances=0
+                _wfps_cleaned_unowned_svc=false
                 info "Waiting for WfPS IBM CloudNativePG cluster to be provisioned and ready in namespace '$CP4BA_SERVICES_NS'..."
                 while [[ $wfps_restore_elapsed -lt $wfps_restore_max_wait ]]; do
                     # Step 1: discover the cluster object (may not exist right after operator bounce)
@@ -11366,6 +11446,31 @@ if [[ "$RUNTIME_MODE" == "upgradeDeploymentStatus" ]]; then
                         | awk '{print $1}' | grep -E -- "-postgre$" | grep -v "^postgres-cp4ba$" | head -n 1 || true)
 
                     if [[ -n "$wfps_cnpg_cluster" ]]; then
+                        # Self-healing: if CNPG is stuck refusing to reconcile unowned leftover services, clean them up and reset the cluster once
+                        _wfps_cnpg_phase=$(${CLI_CMD} get clusters.pg.ibm.com "$wfps_cnpg_cluster" \
+                            -n "$CP4BA_SERVICES_NS" \
+                            -o jsonpath='{.status.phase}' 2>/dev/null || echo "")
+                        _wfps_cnpg_reason=$(${CLI_CMD} get clusters.pg.ibm.com "$wfps_cnpg_cluster" \
+                            -n "$CP4BA_SERVICES_NS" \
+                            -o jsonpath='{.status.phaseReason}' 2>/dev/null || echo "")
+
+                        # Proactively ensure old EDB cluster CR is deleted
+                        ${CLI_CMD} delete cluster.postgresql.k8s.enterprisedb.io "$wfps_cnpg_cluster" -n "$CP4BA_SERVICES_NS" --ignore-not-found >/dev/null 2>&1 || true
+
+                        if [[ "$_wfps_cleaned_unowned_svc" == "false" && $wfps_restore_elapsed -ge 60 ]]; then
+                            _wfps_pvc_exists=$(${CLI_CMD} get pvc "${wfps_cnpg_cluster}-1" -n "$CP4BA_SERVICES_NS" --no-headers 2>/dev/null | awk '{print $1}' || echo "")
+                            if [[ -z "$_wfps_pvc_exists" || "$_wfps_cnpg_phase" == *"Unable"* || "$_wfps_cnpg_reason" == *"not owned"* || $wfps_restore_elapsed -ge 120 ]]; then
+                                info "[WfPS restore] Detected stuck PostgreSQL cluster state (phase: '$_wfps_cnpg_phase', reason: '$_wfps_cnpg_reason'). Auto-recovering: deleting old EDB cluster, leftover services, stuck jobs, and resetting cluster '$wfps_cnpg_cluster'..."
+                                ${CLI_CMD} delete cluster.postgresql.k8s.enterprisedb.io "$wfps_cnpg_cluster" -n "$CP4BA_SERVICES_NS" --ignore-not-found >/dev/null 2>&1 || true
+                                ${CLI_CMD} delete job "${wfps_cnpg_cluster}-1-initdb" -n "$CP4BA_SERVICES_NS" --ignore-not-found >/dev/null 2>&1 || true
+                                ${CLI_CMD} delete svc "${wfps_cnpg_cluster}-r" "${wfps_cnpg_cluster}-rw" "${wfps_cnpg_cluster}-ro" "${wfps_cnpg_cluster}-any" -n "$CP4BA_SERVICES_NS" --ignore-not-found >/dev/null 2>&1 || true
+                                ${CLI_CMD} delete clusters.pg.ibm.com "$wfps_cnpg_cluster" -n "$CP4BA_SERVICES_NS" --ignore-not-found >/dev/null 2>&1 || true
+                                _wfps_cleaned_unowned_svc=true
+                                sleep 10
+                                continue
+                            fi
+                        fi
+
                         # Step 2: cluster object exists — check readyInstances.
                         # Use .status.readyInstances — the authoritative readiness field used by
                         # the WfPS operator itself (clusters.go) to decide when the PG cluster
@@ -11610,3 +11715,4 @@ if [ "$RUNTIME_MODE" == "upgradePostconfig" ]; then
     fi
     success "Completed to execute script for post CP4BA upgrade"
 fi
+

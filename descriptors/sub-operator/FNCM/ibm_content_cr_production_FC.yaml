@@ -107,7 +107,7 @@ spec:
     images:
       keytool_init_container:
         repository: cp.icr.io/cp/cp4a/common/dba-keytool-initcontainer
-        tag: "26.0.0-IF004"
+        tag: "26.0.0-IF005"
 
     ## The platform to be deployed specified by the user. Possible values are: OCP, ROKS, and other. This is normally populated by the User script
     ## based on input from the user.
@@ -898,6 +898,31 @@ spec:
     ## Start of configuration for CPE ##
     ####################################
     cpe:
+      # Tolerations are specified in the pod specification to allow the pod to be scheduled on tainted nodes.
+      # Example, if you want to schedule the pod on a node with taints, you can add tolerations to the pod specification.
+      # tolerations:
+      #   - key: "component"
+      #     operator: "Equal"
+      #     value: "cpe"
+      #     effect: "NoSchedule"
+      # Default is empty list [], which uses Kubernetes defaults.
+      tolerations: []
+
+      ## This can be used to schedule the CPE pods on dedicated nodes. It overrides ecm_configuration.node_affinity.
+      node_affinity:
+        #-------------------------------------
+        # custom_node_selector_match_expression will be added in node selector match expressions.
+        # It accepts array list inputs. You can assign multiple selector match expressions except (kubernetes.io/arch)
+        # Example value:
+        # - key: kubernetes.io/hostname
+        #   operator: In
+        #   values:
+        #     - worker0
+        #     - worker1
+        #     - worker3
+        #-------------------------------------
+        custom_node_selector_match_expression: []
+
       ## The architecture of the cluster.  This is the default for Linux on x86 and should not be changed.
       arch:
         amd64: "3 - Most preferred"
@@ -916,7 +941,7 @@ spec:
       image:
         ## The default repository is the IBM Entitled Registry.
         repository: cp.icr.io/cp/cp4a/fncm/cpe
-        tag: "26.0.0-IF004"
+        tag: "26.0.0-IF005"
 
         ## This will override the image pull policy in the shared_configuration.
         pull_policy: IfNotPresent
@@ -1087,7 +1112,7 @@ spec:
       #     pull_policy: IfNotPresent
       #     ## The default repository is the IBM Entitled Registry.
       #     repository: cp.icr.io/cp/cp4a/fncm/lscollector
-      #     tag: "26.0.0-IF004"
+      #     tag: "26.0.0-IF005"
       #   ## The initial resources (CPU, memory, and ephemeral storage) requests and limits.
       #   ## If more resources are needed, make the changes here to meet your requirement.
       #   resources:
@@ -1116,6 +1141,31 @@ spec:
     ## Start of configuration for CSS ##
     ####################################
     css:
+      # Tolerations are specified in the pod specification to allow the pod to be scheduled on tainted nodes.
+      # Example, if you want to schedule the pod on a node with taints, you can add tolerations to the pod specification.
+      # tolerations:
+      #   - key: "component"
+      #     operator: "Equal"
+      #     value: "css"
+      #     effect: "NoSchedule"
+      # Default is empty list [], which uses Kubernetes defaults.
+      tolerations: []
+
+      ## This can be used to schedule the CSS pods on dedicated nodes. It overrides ecm_configuration.node_affinity.
+      node_affinity:
+        #-------------------------------------
+        # custom_node_selector_match_expression will be added in node selector match expressions.
+        # It accepts array list inputs. You can assign multiple selector match expressions except (kubernetes.io/arch)
+        # Example value:
+        # - key: kubernetes.io/hostname
+        #   operator: In
+        #   values:
+        #     - worker0
+        #     - worker1
+        #     - worker3
+        #-------------------------------------
+        custom_node_selector_match_expression: []
+
       ## The architecture of the cluster.  This is the default for Linux on x86 and should not be changed.
       arch:
         amd64: "3 - Most preferred"
@@ -1128,7 +1178,7 @@ spec:
       image:
         ## The default repository is the IBM Entitled Registry.
         repository: cp.icr.io/cp/cp4a/fncm/css
-        tag: "26.0.0-IF004"
+        tag: "26.0.0-IF005"
 
         ## This will override the image pull policy in the shared_configuration.
         pull_policy: IfNotPresent
@@ -1223,6 +1273,31 @@ spec:
     ## Start of configuration for CMIS ##
     #####################################
     cmis:
+      # Tolerations are specified in the pod specification to allow the pod to be scheduled on tainted nodes.
+      # Example, if you want to schedule the pod on a node with taints, you can add tolerations to the pod specification.
+      # tolerations:
+      #   - key: "component"
+      #     operator: "Equal"
+      #     value: "cmis"
+      #     effect: "NoSchedule"
+      # Default is empty list [], which uses Kubernetes defaults.
+      tolerations: []
+
+      ## This can be used to schedule the CMIS pods on dedicated nodes. It overrides ecm_configuration.node_affinity.
+      node_affinity:
+        #-------------------------------------
+        # custom_node_selector_match_expression will be added in node selector match expressions.
+        # It accepts array list inputs. You can assign multiple selector match expressions except (kubernetes.io/arch)
+        # Example value:
+        # - key: kubernetes.io/hostname
+        #   operator: In
+        #   values:
+        #     - worker0
+        #     - worker1
+        #     - worker3
+        #-------------------------------------
+        custom_node_selector_match_expression: []
+
       ## The architecture of the cluster.  This is the default for Linux on x86 and should not be changed.
       arch:
         amd64: "3 - Most preferred"
@@ -1235,7 +1310,7 @@ spec:
       image:
         ## The default repository is the IBM Entitled Registry.
         repository: cp.icr.io/cp/cp4a/fncm/cmis
-        tag: "26.0.0-IF004"
+        tag: "26.0.0-IF005"
 
         ## This will override the image pull policy in the shared_configuration.
         pull_policy: IfNotPresent
@@ -1410,6 +1485,31 @@ spec:
     ## Start of configuration for GraphQL ##
     ########################################
     graphql:
+      # Tolerations are specified in the pod specification to allow the pod to be scheduled on tainted nodes.
+      # Example, if you want to schedule the pod on a node with taints, you can add tolerations to the pod specification.
+      # tolerations:
+      #   - key: "component"
+      #     operator: "Equal"
+      #     value: "graphql"
+      #     effect: "NoSchedule"
+      # Default is empty list [], which uses Kubernetes defaults.
+      tolerations: []
+
+      ## This can be used to schedule the GraphQL pods on dedicated nodes. It overrides ecm_configuration.node_affinity.
+      node_affinity:
+        #-------------------------------------
+        # custom_node_selector_match_expression will be added in node selector match expressions.
+        # It accepts array list inputs. You can assign multiple selector match expressions except (kubernetes.io/arch)
+        # Example value:
+        # - key: kubernetes.io/hostname
+        #   operator: In
+        #   values:
+        #     - worker0
+        #     - worker1
+        #     - worker3
+        #-------------------------------------
+        custom_node_selector_match_expression: []
+
       ## The architecture of the cluster.  This is the default for Linux on x86 and should not be changed.
       arch:
         amd64: "3 - Most preferred"
@@ -1422,7 +1522,7 @@ spec:
       image:
         ## The default repository is the IBM Entitled Registry.
         repository: cp.icr.io/cp/cp4a/fncm/graphql
-        tag: "26.0.0-IF004"
+        tag: "26.0.0-IF005"
 
         ## This will override the image pull policy in the shared_configuration.
         pull_policy: IfNotPresent
@@ -1559,6 +1659,31 @@ spec:
     ## Start of configuration for External Share ##
     ###############################################
     es:
+      # Tolerations are specified in the pod specification to allow the pod to be scheduled on tainted nodes.
+      # Example, if you want to schedule the pod on a node with taints, you can add tolerations to the pod specification.
+      # tolerations:
+      #   - key: "component"
+      #     operator: "Equal"
+      #     value: "es"
+      #     effect: "NoSchedule"
+      # Default is empty list [], which uses Kubernetes defaults.
+      tolerations: []
+
+      ## This can be used to schedule the ES pods on dedicated nodes. It overrides ecm_configuration.node_affinity.
+      node_affinity:
+        #-------------------------------------
+        # custom_node_selector_match_expression will be added in node selector match expressions.
+        # It accepts array list inputs. You can assign multiple selector match expressions except (kubernetes.io/arch)
+        # Example value:
+        # - key: kubernetes.io/hostname
+        #   operator: In
+        #   values:
+        #     - worker0
+        #     - worker1
+        #     - worker3
+        #-------------------------------------
+        custom_node_selector_match_expression: []
+
       ## The architecture of the cluster.  This is the default for Linux on x86 and should not be changed.
       arch:
         amd64: "3 - Most preferred"
@@ -1571,7 +1696,7 @@ spec:
       image:
         ## The default repository is the IBM Entitled Registry.
         repository: cp.icr.io/cp/cp4a/fncm/extshare
-        tag: "26.0.0-IF004"
+        tag: "26.0.0-IF005"
 
         ## This will override the image pull policy in the shared_configuration.
         pull_policy: IfNotPresent
@@ -1685,6 +1810,31 @@ spec:
     ## Start of configuration for Task Manager ##
     #############################################
     tm:
+      # Tolerations are specified in the pod specification to allow the pod to be scheduled on tainted nodes.
+      # Example, if you want to schedule the pod on a node with taints, you can add tolerations to the pod specification.
+      # tolerations:
+      #   - key: "component"
+      #     operator: "Equal"
+      #     value: "tm"
+      #     effect: "NoSchedule"
+      # Default is empty list [], which uses Kubernetes defaults.
+      tolerations: []
+
+      ## This can be used to schedule the TM pods on dedicated nodes. It overrides ecm_configuration.node_affinity.
+      node_affinity:
+        #-------------------------------------
+        # custom_node_selector_match_expression will be added in node selector match expressions.
+        # It accepts array list inputs. You can assign multiple selector match expressions except (kubernetes.io/arch)
+        # Example value:
+        # - key: kubernetes.io/hostname
+        #   operator: In
+        #   values:
+        #     - worker0
+        #     - worker1
+        #     - worker3
+        #-------------------------------------
+        custom_node_selector_match_expression: []
+
       ## The architecture of the cluster.  This is the default for Linux on x86 and should not be changed.
       arch:
         amd64: "3 - Most preferred"
@@ -1697,7 +1847,7 @@ spec:
       image:
         ## The default repository is the IBM Entitled Registry.
         repository: cp.icr.io/cp/cp4a/fncm/taskmgr
-        tag: "26.0.0-IF004"
+        tag: "26.0.0-IF005"
 
         ## This will override the image pull policy in the shared_configuration.
         pull_policy: IfNotPresent
@@ -1848,7 +1998,7 @@ spec:
     #    pull_policy: IfNotPresent
     #    ## The default repository is the IBM Entitled Registry.
     #    repository: cp.icr.io/cp/cp4a/fncm/lsreporter
-    #    tag: "26.0.0-IF004"
+    #    tag: "26.0.0-IF005"
     #
     #  ## Below are the default LSReporter Production settings.
     #  ## Make the necessary changes as you see fit.
@@ -1936,7 +2086,7 @@ spec:
     image:
       ## The default repository is the IBM Entitled Registry
       repository: cp.icr.io/cp/cp4a/ban/navigator
-      tag: "26.0.0-IF004"
+      tag: "26.0.0-IF005"
 
       ## This will override the image pull policy in the shared_configuration.
       pull_policy: IfNotPresent
@@ -2352,7 +2502,7 @@ spec:
 
       image:
         repository: cp.icr.io/cp/cp4a/ier/ier
-        tag: "26.0.0-IF004"
+        tag: "26.0.0-IF005"
         pull_policy: IfNotPresent
       ier_secret_name: ibm-ier-secret
       # Logging for workloads
@@ -2501,7 +2651,7 @@ spec:
     image:
       ## The default repository is the IBM Entitled Registry
       repository: cp.icr.io/cp/cp4a/iccsap/iccsap
-      tag: "26.0.0-IF004"
+      tag: "26.0.0-IF005"
 
       ## This will override the image pull policy in the shared_configuration.
       pull_policy: IfNotPresent

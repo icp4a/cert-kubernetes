@@ -203,7 +203,7 @@ spec:
   #     image:
   #       ## The default repository is the IBM Entitled Registry.
   #       repository: cp.icr.io/cp/cp4a/fncm/cpe
-  #       tag: "26.0.0-IF004"
+  #       tag: "26.0.0-IF005"
 
   #       ## This will override the image pull policy in the shared_configuration.
   #       pull_policy: IfNotPresent
@@ -263,6 +263,11 @@ spec:
   #       ## If your JVM option contains comma then you have to include 'DELIM=;' to use a different separator, for example jvm_customize_options="DELIM=;-Dmy.test.jvm.arg1=123;-Dcom.filenet.authentication.wsi.AuthTokenOrder=oauth,oidc,ltpa". Semicolon can be replaced with any other char.
   #       ## If your JVM option contains double quotes then you need to escape it like this: jvm_customize_options="-Dsettings.navigator.default=logging.level={\"_value\":\"4\",\"_mergeOption\":\"replace\"}"
   #       jvm_customize_options:
+
+  #       ## Java DNS cache TTL in seconds (networkaddress.cache.ttl in java.security). If not set, the JVM default (30 seconds) is used.
+  #       ## Uncomment and set a value below 30 to refresh DNS records faster, for example: jvm_dns_cache_ttl: 10
+  #       ## Note: changing this value can have security implications (DNS spoofing exposure).
+  #       # jvm_dns_cache_ttl:
 
   #       ## Default JNDI name for GCD for non-XA data source
   #       gcd_jndi_name: FNGCDDS
@@ -350,7 +355,7 @@ spec:
   #         pull_policy: IfNotPresent
   #         ## The default repository is the IBM Entitled Registry.
   #         repository: cp.icr.io/cp/cp4a/fncm/lscollector
-  #         tag: "26.0.0-IF004"
+  #         tag: "26.0.0-IF005"
   #       ## The initial resources (CPU, memory, and ephemeral storage) requests and limits.
   #       ## If more resources are needed, make the changes here to meet your requirement.
   #       resources:
@@ -386,7 +391,7 @@ spec:
   #     image:
   #       ## The default repository is the IBM Entitled Registry.
   #       repository: cp.icr.io/cp/cp4a/fncm/graphql
-  #       tag: "26.0.0-IF004"
+  #       tag: "26.0.0-IF005"
 
   #       ## This will override the image pull policy in the shared_configuration.
   #       pull_policy: IfNotPresent
@@ -509,7 +514,7 @@ spec:
   #  #    pull_policy: IfNotPresent
   #  #    ## The default repository is the IBM Entitled Registry.
   #  #    repository: cp.icr.io/cp/cp4a/fncm/lsreporter
-  #  #    tag: "26.0.0-IF004"
+  #  #    tag: "26.0.0-IF005"
   #  # #  #  ## Below are the default LSReporter Production settings.
   #  #  ## Make the necessary changes as you see fit.
   #  #  product_settings:

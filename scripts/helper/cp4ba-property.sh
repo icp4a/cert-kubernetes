@@ -63,7 +63,7 @@ EXT_LDAP_COMMON_CR_MAPPING=("spec.ext_ldap_configuration.lc_selected_ldap_type"
                             "spec.ext_ldap_configuration.lc_ldap_group_member_id_map")
 
 COMMENTS_LDAP_PROPERTY=("## The possible values are: \"IBM Security Directory Server\" or \"Microsoft Active Directory\" or \"PingDirectory Server\""
-                        "## The hostname of the LDAP server. (Only a hostname or an IPv4 address is supported for LDAP server. Do NOT specify an IPv6 address for this property.)"
+                        "## The hostname of the LDAP server. (Specify a hostname or an IPv4 address. If the LDAP server uses IPv6, use the hostname of the LDAP server instead of the IPv6 address. An IPv6 address causes an \"invalid ldap url\" error from the Identity Management service, even when the URL is valid.)"
                         "## The port of the LDAP server to connect.  Some possible values are: 389, 636, etc."
                         "## The LDAP base DN.  For example, \"dc=example,dc=com\", \"dc=abc,dc=com\", etc"
                         "## The LDAP bind DN. For example, \"uid=user1,dc=example,dc=com\", \"uid=user1,dc=abc,dc=com\", etc."

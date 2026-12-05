@@ -70,6 +70,11 @@ source ${CUR_DIR}/helper/ext-secrets-mgmt/common_functions_vault.sh
 
 export CURR_TIME=$(date "+%Y%m%d-%H%M%S")
 
+# --cleanup-k8s-secrets option flags
+CLEANUP_K8S_SECRETS=false
+CLEANUP_DRY_RUN=false
+CLEANUP_BACKUP=false
+
 
 function show_help() {
   info "CP4BA Vault Helper Script"
@@ -78,21 +83,33 @@ function show_help() {
   echo "After patching, it automatically checks that all pods are in Running state."
   echo ""
   echo "Usage: $0 -m <mode> -n <namespace> --csv <csv_name> [--csvDeploymentName <deployment_name>] [--operatorNamespace <operator_namespace>]"
+  echo "       $0 --cleanup-k8s-secrets -n <namespace> [--dry-run] [--backup]"
   echo ""
   echo "Options:"
-  echo "  -m                   : Mode - [patch|strategic|unpatch|generate]"
-  echo "                       patch: Standard YAML patching and kubectl apply"
-  echo "                       strategic: Server-side apply with conflict resolution"
-  echo "                       unpatch: Remove SecretProviderClass volumes from CSV"
-  echo "                       generate: Generate CSV but don't apply (generate only)."
-  echo "  -n | --namespace     : Services namespace for SecretProviderClass files"
-  echo "  --operatorNamespace  : [Optional]Operator namespace for CSV  (defaults to --namespace)"
-  echo "  --csv                : Name of the CSV(s) to patch. Accepts a single CSV or a comma-separated list."
-  echo "                         e.g. --csv ibm-cp4a-operator.$CP4BA_CSV_VERSION"
-  echo "                         e.g. --csv ibm-cp4a-operator.$CP4BA_CSV_VERSION,ibm-content-operator.$CP4BA_CSV_VERSION"
-  echo "                         e.g. --csv \"ibm-cp4a-operator.$CP4BA_CSV_VERSION,ibm-content-operator.$CP4BA_CSV_VERSION\" (spaces around commas are trimmed)"
-  echo "  --csvDeploymentName  : [Optional]Name of the deployment inside the CSV to patch. Default will be the first deployment"
-  echo "  -h | --help          : Show this help message"
+  echo "  -m                       : Mode - [patch|strategic|unpatch|generate]"
+  echo "                           patch: Standard YAML patching and kubectl apply"
+  echo "                           strategic: Server-side apply with conflict resolution"
+  echo "                           unpatch: Remove SecretProviderClass volumes from CSV"
+  echo "                           generate: Generate CSV but don't apply (generate only)."
+  echo "  -n | --namespace         : Services namespace for SecretProviderClass files"
+  echo "  --operatorNamespace      : [Optional]Operator namespace for CSV  (defaults to --namespace)"
+  echo "  --csv                    : Name of the CSV(s) to patch. Accepts a single CSV or a comma-separated list."
+  echo "                             e.g. --csv ibm-cp4a-operator.$CP4BA_CSV_VERSION"
+  echo "                             e.g. --csv ibm-cp4a-operator.$CP4BA_CSV_VERSION,ibm-content-operator.$CP4BA_CSV_VERSION"
+  echo "                             e.g. --csv \"ibm-cp4a-operator.$CP4BA_CSV_VERSION,ibm-content-operator.$CP4BA_CSV_VERSION\" (spaces around commas are trimmed)"
+  echo "  --csvDeploymentName      : [Optional]Name of the deployment inside the CSV to patch. Default will be the first deployment"
+  echo "  --cleanup-k8s-secrets    : Delete the Kubernetes Secrets that correspond to each SecretProviderClass in the"
+  echo "                             namespace. Run this only after you have successfully migrated from non-Vault to Vault,"
+  echo "                             the deployment is running fine and the operands have been restarted (rollout restart)."
+  echo "                             Only -n can be combined with this option (not -m, --csv, --csvDeploymentName or --operatorNamespace)."
+  echo "                             Secrets that are still referenced by a pod, Deployment, StatefulSet, DaemonSet, CronJob or"
+  echo "                             active Job, or that have ownerReferences (operator generated), are skipped."
+  echo "                             NOTE: the cleanup is IRREVERSIBLE unless the secrets are backed up first."
+  echo "                             Without --backup you are asked whether to back them up before deletion."
+  echo "  --dry-run                : [Optional]Used with --cleanup-k8s-secrets. Only list what would be deleted; nothing is changed."
+  echo "  --backup                 : [Optional]Used with --cleanup-k8s-secrets. Back up the secrets (without prompting) before"
+  echo "                             deleting them, so the cleanup can run non-interactively."
+  echo "  -h | --help              : Show this help message"
   echo ""
   echo ""
   echo "${GREEN_TEXT}Examples:${RESET_TEXT}"
@@ -118,6 +135,14 @@ function show_help() {
   echo "  $0 -m generate -n cp4ba-ns --csv ibm-cp4a-operator.$CP4BA_CSV_VERSION"
   echo "${GREEN_TEXT}==== End of non separation of duties ====${RESET_TEXT}"
   echo ""
+  echo "${GREEN_TEXT}==== Cleanup legacy Kubernetes Secrets after successful Vault migration ====${RESET_TEXT}"
+  echo "  $0 --cleanup-k8s-secrets -n cp4ba-ns --dry-run"
+  echo ""
+  echo "  $0 --cleanup-k8s-secrets -n cp4ba-ns"
+  echo ""
+  echo "  $0 --cleanup-k8s-secrets -n operand-ns --backup"
+  echo "${GREEN_TEXT}==== End of cleanup examples ====${RESET_TEXT}"
+  echo ""
   # Below is the undocumented mode for calling during the upgrade script. This mode should not be run by users directly.
   # echo "${GREEN_TEXT}==== Upgrade (migrate vault CSI mounts from old CSV version to new CSV version) ====${RESET_TEXT}"
   # echo "  $0 -m upgrade -n operand-ns [--operatorNamespace operator-ns]"
@@ -128,6 +153,30 @@ function show_help() {
 }
 
 function parse_arguments(){
+    # Validate the --cleanup-k8s-secrets combinations up front, before any cluster call, so the
+    # result does not depend on the order of the arguments.
+    local _arg _has_cleanup=false _has_dry_run=false _has_backup=false _conflicts=""
+    for _arg in "$@"; do
+        case "$_arg" in
+        --cleanup-k8s-secrets) _has_cleanup=true ;;
+        --dry-run) _has_dry_run=true ;;
+        --backup) _has_backup=true ;;
+        -m | --csv | --csvDeploymentName | --operatorNamespace) _conflicts="${_conflicts:+$_conflicts, }$_arg" ;;
+        esac
+    done
+    if [[ "$_has_cleanup" == "true" && -n "$_conflicts" ]]; then
+        error "--cleanup-k8s-secrets can only be combined with -n, --dry-run and --backup. Remove: $_conflicts"
+        exit 1
+    fi
+    if [[ "$_has_cleanup" != "true" && ( "$_has_dry_run" == "true" || "$_has_backup" == "true" ) ]]; then
+        error "--dry-run and --backup can only be used together with --cleanup-k8s-secrets."
+        exit 1
+    fi
+    if [[ "$_has_dry_run" == "true" && "$_has_backup" == "true" ]]; then
+        error "--dry-run and --backup can not be used together; --dry-run does not change anything."
+        exit 1
+    fi
+
     # process options
     while [[ "$@" != "" ]]; do
         case "$1" in
@@ -221,6 +270,15 @@ function parse_arguments(){
             fi
             OPERATOR_NAMESPACE=$1
             ;;
+        --cleanup-k8s-secrets)
+            CLEANUP_K8S_SECRETS=true
+            ;;
+        --dry-run)
+            CLEANUP_DRY_RUN=true
+            ;;
+        --backup)
+            CLEANUP_BACKUP=true
+            ;;
         -h | --help | \?)
             show_help
             exit 0
@@ -235,6 +293,17 @@ function parse_arguments(){
     done
 
 # Validate required arguments after parsing
+
+# --cleanup-k8s-secrets only needs -n; skip -m / --csv validation for that path
+if [[ "$CLEANUP_K8S_SECRETS" == "true" ]]; then
+    if [ -z "$TARGET_PROJECT_NAME" ]; then
+        error "Namespace is required. Use -n <namespace>"
+        show_help
+        exit 1
+    fi
+    return 0
+fi
+
 if [ -z "$RUNTIME_MODE" ]; then
     error "Mode is required. Use -m [patch|strategic|unpatch|generate|upgrade]"
     show_help
@@ -994,6 +1063,255 @@ function check_pods_running_status() {
   done
 }
 
+# DBACLD-246656 / DBACLD-247084
+# Discover every SecretProviderClass in the services namespace, find the
+# matching Kubernetes Secret with the same name, optionally back it up, and delete it.
+#
+# A Kubernetes Secret is NOT deleted (it is reported as skipped) when:
+#   - the SPC is owned by ibm-iam-operator (IM manages its own secret lifecycle)
+#   - no Kubernetes Secret with the SPC name exists (already cleaned up)
+#   - the Secret has ownerReferences (it is generated and managed by an operator)
+#   - the Secret is still referenced by a running Pod, a Deployment, StatefulSet, DaemonSet, CronJob or a
+#     Job that has not completed in the namespace
+#
+# Usage: cleanup_k8s_secrets
+#   reads $TARGET_PROJECT_NAME (services namespace), $CLEANUP_DRY_RUN and $CLEANUP_BACKUP
+#   writes backups (only when --backup is given or the user answers Yes to the backup prompt) to
+#   ${CUR_DIR}/cp4ba-upgrade/project/<namespace>/secret/backup/  (directory 700, files 600)
+#   returns non-zero when the cleanup could not be completed (backup/delete failure, scan failure, no input)
+function cleanup_k8s_secrets() {
+  local namespace="$TARGET_PROJECT_NAME"
+  local backup_dir="${CUR_DIR}/cp4ba-upgrade/project/${namespace}/secret/backup"
+
+  printf "\n"
+  warning "ALL Kubernetes Secrets that correspond to the SecretProviderClasses in namespace '${namespace}' will be deleted."
+  warning "Please run this option only when you have successfully migrated from non-Vault to Vault and your deployment is running fine after the migration."
+  warning "It is recommended to restart (rollout restart) the operands before the cleanup, to confirm that no workload still needs the Kubernetes Secrets."
+  warning "The cleanup is IRREVERSIBLE unless the Kubernetes Secrets are backed up."
+  printf "\n"
+
+  if ! command -v jq >/dev/null 2>&1; then
+    error "'jq' is required for --cleanup-k8s-secrets but was not found in the PATH."
+    return 1
+  fi
+
+  info "=== Cleanup: identifying Kubernetes Secrets that correspond to SecretProviderClasses in namespace '${namespace}' ==="
+
+  # Retrieve all SPC names in the services namespace
+  local spc_list
+  spc_list=$(${CLI_CMD} get secretproviderclass -n "$namespace" --no-headers \
+      -o custom-columns="NAME:.metadata.name" 2>&1)
+  if [[ $? -ne 0 ]]; then
+    error "Failed to list the SecretProviderClasses in namespace '$namespace': ${spc_list}"
+    return 1
+  fi
+  if [[ -z "$spc_list" ]]; then
+    warning "No SecretProviderClass resources found in namespace '$namespace'. Nothing to clean up."
+    return 0
+  fi
+
+  # Collect every Secret that is still referenced by a workload in the namespace (volumes, projected volumes,
+  # env/envFrom, imagePullSecrets). Completed pods (Succeeded/Failed) are ignored. Output: <secret>\t<Kind/name>
+  local workloads_json refs
+  workloads_json=$(${CLI_CMD} get pods,deployments,statefulsets,daemonsets,cronjobs,jobs -n "$namespace" -o json 2>/dev/null)
+  if [[ $? -ne 0 || -z "$workloads_json" ]]; then
+    error "Failed to list the pods, Deployments, StatefulSets, DaemonSets, CronJobs and Jobs in namespace '$namespace'. Cannot verify that the Secrets are unused; aborting."
+    return 1
+  fi
+  refs=$(echo "$workloads_json" | jq -r '
+    .items[]
+    | select(.kind != "Pod" or ((.status.phase // "") != "Succeeded" and (.status.phase // "") != "Failed"))
+    | select(.kind != "Job" or ((.status.completionTime // "") == ""))
+    | . as $o
+    | ($o.spec.jobTemplate.spec.template.spec // $o.spec.template.spec // $o.spec) as $p
+    | ( [ $p.volumes[]? | (.secret.secretName // empty), (.projected.sources[]?.secret.name // empty) ]
+      + [ ($p.containers[]?, $p.initContainers[]?)
+          | (.env[]?.valueFrom.secretKeyRef.name // empty), (.envFrom[]?.secretRef.name // empty) ]
+      + [ $p.imagePullSecrets[]?.name // empty ] )
+    | unique[] as $s
+    | "\($s)\t\($o.kind)/\($o.metadata.name)"' 2>/dev/null)
+  if [[ $? -ne 0 ]]; then
+    error "Failed to analyse the workloads in namespace '$namespace'. Cannot verify that the Secrets are unused; aborting."
+    return 1
+  fi
+
+  local -a eligible_secrets=()
+  local -a skipped_secrets=()
+  local -a skipped_reasons=()
+
+  local spc_name spc_yaml owned_by secret_json owner_count users
+  while IFS= read -r spc_name; do
+    [[ -z "$spc_name" ]] && continue
+
+    # Fetch the full SPC once to read its annotations
+    spc_yaml=$(${CLI_CMD} get secretproviderclass "$spc_name" -n "$namespace" -o yaml 2>/dev/null)
+    if [[ $? -ne 0 || -z "$spc_yaml" ]]; then
+      error "Failed to read the SecretProviderClass '$spc_name' in namespace '$namespace'. Nothing was deleted."
+      return 1
+    fi
+
+    # Skip SPCs that belong solely to ibm-iam-operator
+    owned_by=$(echo "$spc_yaml" | ${YQ_CMD} '.metadata.annotations["cp4ba.ibm.com/owned-by"] // ""' 2>/dev/null)
+    if [[ "$owned_by" == "ibm-iam-operator" ]]; then
+      info "Skipping SPC '$spc_name' (owned by ibm-iam-operator — no K8s mirror secret to remove)"
+      continue
+    fi
+
+    # Check whether a K8s Secret with the same name exists in this namespace
+    secret_json=$(${CLI_CMD} get secret "$spc_name" -n "$namespace" --ignore-not-found -o json 2>/dev/null)
+    if [[ $? -ne 0 ]]; then
+      error "Failed to read the Secret '$spc_name' in namespace '$namespace'. Nothing was deleted."
+      return 1
+    fi
+    if [[ -z "$secret_json" ]]; then
+      info "Secret '$spc_name' not found in namespace '$namespace' — skipping (already absent)"
+      continue
+    fi
+
+    # Skip operator generated secrets: they carry ownerReferences and are managed (re-created) by the operator
+    owner_count=$(echo "$secret_json" | jq -r '(.metadata.ownerReferences // []) | length' 2>/dev/null)
+    if [[ ! "$owner_count" =~ ^[0-9]+$ ]]; then
+      error "Failed to read the ownerReferences of the Secret '$spc_name'. Nothing was deleted."
+      return 1
+    fi
+    if [[ "$owner_count" -gt 0 ]]; then
+      skipped_secrets+=("$spc_name")
+      skipped_reasons+=("has ownerReferences (generated and managed by an operator)")
+      continue
+    fi
+
+    # Skip secrets that are still referenced by a workload (Pod, Deployment, StatefulSet, DaemonSet, CronJob, Job)
+    users=$(echo "$refs" | awk -F'\t' -v s="$spc_name" '$1 == s {print $2}' | sort -u | head -5 | paste -sd, -)
+    if [[ -n "$users" ]]; then
+      skipped_secrets+=("$spc_name")
+      skipped_reasons+=("still referenced by: ${users}")
+      continue
+    fi
+
+    eligible_secrets+=("$spc_name")
+  done <<< "$spc_list"
+
+  # Report the skipped secrets
+  local i
+  if [[ ${#skipped_secrets[@]} -gt 0 ]]; then
+    printf "\n"
+    warning "The following Kubernetes Secrets will NOT be deleted:"
+    for i in "${!skipped_secrets[@]}"; do
+      printf "  %-55s  %s\n" "${skipped_secrets[$i]}" "${skipped_reasons[$i]}"
+    done
+    printf "\n"
+  fi
+
+  if [[ ${#eligible_secrets[@]} -eq 0 ]]; then
+    info "No eligible Kubernetes Secrets found to remove. Nothing to clean up."
+    return 0
+  fi
+
+  # Display the table of secrets that will be deleted
+  printf "\n"
+  info "The following Kubernetes Secrets will be deleted:"
+  printf "\n"
+  printf "  %-55s  %s\n" "Secret" "SecretProviderClass"
+  printf "  %-55s  %s\n" "------------------------------------------------------" "-------------------"
+  for i in "${!eligible_secrets[@]}"; do
+    printf "  %-55s  %s\n" "${eligible_secrets[$i]}" "${eligible_secrets[$i]}"
+  done
+  printf "\n"
+
+  if [[ "$CLEANUP_DRY_RUN" == "true" ]]; then
+    info "Dry run: no Kubernetes Secret was backed up or deleted."
+    return 0
+  fi
+
+  # Decide whether to keep a backup of the secrets before deleting them
+  local backup_secrets=false
+  if [[ "$CLEANUP_BACKUP" == "true" ]]; then
+    backup_secrets=true
+    info "--backup was specified. The secrets will be backed up to: ${backup_dir}"
+  else
+    local _backup_answer
+    while true; do
+      printf "\x1B[1mDo you want to store the existing k8s secrets as backup, then do the cleanup? (Yes/No): \x1B[0m"
+      # Stop when there is no input (stdin closed / no TTY) instead of looping forever
+      if ! read -erp "" _backup_answer; then
+        printf "\n"
+        error "No input received (stdin closed or not a terminal). Nothing was deleted. Use --backup (or --dry-run) to run non-interactively."
+        return 1
+      fi
+      case $(tr '[:upper:]' '[:lower:]' <<< "$_backup_answer") in
+        y|yes)
+          backup_secrets=true
+          info "The secrets will be backed up to: ${backup_dir}"
+          break
+          ;;
+        n|no)
+          backup_secrets=false
+          warning "No backup will be taken. The secrets will be deleted directly."
+          break
+          ;;
+        *)
+          echo "[ERROR] Invalid input. Please enter Yes or No."
+          ;;
+      esac
+    done
+  fi
+
+  if [[ "$backup_secrets" == "true" ]]; then
+    # The backups contain plaintext secret data: restrict the directory to the current user
+    if ! (umask 077 && mkdir -p "$backup_dir") || ! chmod 700 "$backup_dir"; then
+      error "Failed to create the backup directory '${backup_dir}'. Nothing was deleted."
+      return 1
+    fi
+  fi
+
+  local delete_errors=0
+  local backup_file="" secret_name secret_raw
+  for secret_name in "${eligible_secrets[@]}"; do
+    if [[ "$backup_secrets" == "true" ]]; then
+      # Back up the secret before deleting; never delete if the backup failed.
+      # stderr is NOT written to the backup file (a CLI warning would corrupt the YAML), and the
+      # server-generated metadata is removed so that the backup can be restored with 'apply'.
+      backup_file="${backup_dir}/${secret_name}.yaml"
+      info "Backing up secret '$secret_name' to '${backup_file}'..."
+      secret_raw=$(${CLI_CMD} get secret "$secret_name" -n "$namespace" -o yaml 2>/dev/null)
+      if [[ $? -ne 0 || -z "$secret_raw" ]] || \
+         ! (umask 077; printf '%s\n' "$secret_raw" | ${YQ_CMD} 'del(.metadata.uid, .metadata.resourceVersion, .metadata.creationTimestamp, .metadata.generation, .metadata.selfLink, .metadata.ownerReferences, .metadata.managedFields, .metadata.annotations["kubectl.kubernetes.io/last-applied-configuration"]) | del(.metadata.annotations | select(length == 0))' - > "$backup_file" 2>/dev/null) || \
+         [[ ! -s "$backup_file" ]] || ! chmod 600 "$backup_file"; then
+        rm -f "$backup_file"
+        error "Failed to back up secret '$secret_name'. Skipping deletion for safety."
+        delete_errors=$((delete_errors + 1))
+        continue
+      fi
+      success "Backed up '$secret_name' to '${backup_file}'"
+    fi
+
+    # Delete the secret
+    info "Deleting secret '$secret_name' from namespace '$namespace'..."
+    ${CLI_CMD} delete secret "$secret_name" -n "$namespace" 2>&1
+    if [[ $? -eq 0 ]]; then
+      success "Deleted secret '$secret_name'"
+    else
+      if [[ "$backup_secrets" == "true" ]]; then
+        error "Failed to delete secret '$secret_name'. The backup is retained at '${backup_file}'."
+      else
+        error "Failed to delete secret '$secret_name'."
+      fi
+      delete_errors=$((delete_errors + 1))
+    fi
+  done
+
+  printf "\n"
+  if [[ "$backup_secrets" == "true" ]]; then
+    info "Backups are stored in: ${backup_dir} (they contain plaintext secret data; protect or remove them when no longer needed)"
+  fi
+  if [[ $delete_errors -eq 0 ]]; then
+    success "Cleanup complete. All eligible Kubernetes Secrets have been deleted."
+    return 0
+  fi
+  error "Cleanup completed with $delete_errors error(s). Review the output above."
+  return 1
+}
+
 #### Main
 # Show help if no arguments are provided
 if [[ $# -eq 0 ]]; then
@@ -1016,7 +1334,7 @@ SECRET_PROVIDER_CLASS_NAMES=()
 csv_base_name=""  # set by retrieve_secret_provider_classes; used by create_volumes_structure (generate summary)
 SECRET_PROVIDER_CLASS_MOUNT_PATHS=()
 ## End of global variables
-# 
+#
 save_log_wrapper
 
 
@@ -1027,7 +1345,10 @@ echo "OPERATOR_NAMESPACE (for CSV operations): $OPERATOR_NAMESPACE"
 
 
 
-if [[ $RUNTIME_MODE == "patch" || $RUNTIME_MODE == "strategic" || $RUNTIME_MODE == "unpatch" || $RUNTIME_MODE == "generate" ]]; then
+if [[ "$CLEANUP_K8S_SECRETS" == "true" ]]; then
+  cleanup_k8s_secrets
+  exit $?
+elif [[ $RUNTIME_MODE == "patch" || $RUNTIME_MODE == "strategic" || $RUNTIME_MODE == "unpatch" || $RUNTIME_MODE == "generate" ]]; then
   # Parse comma-separated CSV list; trim spaces around commas
   IFS=',' read -ra CSV_LIST <<< "$CSV"
   for csv_item in "${CSV_LIST[@]}"; do
