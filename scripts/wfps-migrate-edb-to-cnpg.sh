@@ -31,10 +31,10 @@ function warning() { echo -e "${YELLOW}[WARNING]${NC} $(date '+%Y-%m-%d %H:%M:%S
 function error()   { echo -e "${RED}[ERROR]${NC} $(date '+%Y-%m-%d %H:%M:%S') $1" >&2; }
 
 function usage() {
-    echo "Usage: $0 -m <backup|restore> -n <namespace> [-c <cluster_name>] [-d <backup_dir>]"
+    echo "Usage: $0 -m <backup|restore|patch-schema> -n <namespace> [-c <cluster_name>] [-d <backup_dir>]"
     echo ""
     echo "Options:"
-    echo "  -m  Mode: 'backup' (before upgrade) or 'restore' (after CNPG cluster is ready)"
+    echo "  -m  Mode: 'backup', 'restore', or 'patch-schema' (for in-place DB schema updates)"
     echo "  -n  Kubernetes/OpenShift namespace where WfPS is deployed"
     echo "  -c  (Optional) EDB/CNPG cluster name (default: auto-discovered, ends with -postgre)"
     echo "  -d  (Optional) Local backup directory (default: /tmp/wfps_migration_backup)"
@@ -70,13 +70,15 @@ while [[ $# -gt 0 ]]; do
 done
 
 [[ -z "$MODE" || -z "$NAMESPACE" ]] && { error "Both --mode and --namespace are required."; usage; }
-[[ "$MODE" != "backup" && "$MODE" != "restore" ]] && { error "Invalid mode '$MODE'. Use 'backup' or 'restore'."; usage; }
+[[ "$MODE" != "backup" && "$MODE" != "restore" && "$MODE" != "patch-schema" ]] && { error "Invalid mode '$MODE'. Use 'backup', 'restore', or 'patch-schema'."; usage; }
 
 # ------------------------------------------------------------------------------
-# resolve_wfps_edb_cluster / resolve_wfps_cnpg_cluster
-# Populate the global CLUSTER_NAME in the CURRENT shell.
+# resolve_wfps_edb_cluster / resolve_wfps_cnpg_cluster / resolve_wfps_cluster_for_backup
+# Populate the global CLUSTER_NAME and CLUSTER_TYPE in the CURRENT shell.
 # MUST be called directly (never inside $()) so the assignment sticks.
 # ------------------------------------------------------------------------------
+CLUSTER_TYPE=""
+
 function resolve_wfps_edb_cluster() {
     [[ -n "$CLUSTER_NAME" ]] && return 0
     CLUSTER_NAME=$(${CLI_CMD} get cluster.postgresql.k8s.enterprisedb.io -n "$NAMESPACE" \
@@ -86,6 +88,7 @@ function resolve_wfps_edb_cluster() {
         | grep -v "^postgres-cp4ba$" \
         | head -n 1 || true)
     [[ -z "$CLUSTER_NAME" ]] && { error "No WfPS EDB cluster found in namespace '$NAMESPACE'."; exit 1; }
+    CLUSTER_TYPE="EDB"
     info "Auto-discovered WfPS EDB cluster: $CLUSTER_NAME"
 }
 
@@ -98,7 +101,49 @@ function resolve_wfps_cnpg_cluster() {
         | grep -v "^postgres-cp4ba$" \
         | head -n 1 || true)
     [[ -z "$CLUSTER_NAME" ]] && { error "No WfPS IBM CNPG cluster found in namespace '$NAMESPACE'."; exit 1; }
+    CLUSTER_TYPE="CNPG"
     info "Auto-discovered WfPS CNPG cluster: $CLUSTER_NAME"
+}
+
+function resolve_wfps_cluster_for_backup() {
+    if [[ -n "$CLUSTER_NAME" ]]; then
+        # Check if provided cluster is EDB or CNPG
+        if ${CLI_CMD} get cluster.postgresql.k8s.enterprisedb.io "$CLUSTER_NAME" -n "$NAMESPACE" &>/dev/null; then
+            CLUSTER_TYPE="EDB"
+        else
+            CLUSTER_TYPE="CNPG"
+        fi
+        return 0
+    fi
+
+    # Check for EDB cluster first
+    CLUSTER_NAME=$(${CLI_CMD} get cluster.postgresql.k8s.enterprisedb.io -n "$NAMESPACE" \
+        --no-headers --ignore-not-found 2>/dev/null \
+        | awk '{print $1}' \
+        | grep -E -- "-postgre$" \
+        | grep -v "^postgres-cp4ba$" \
+        | head -n 1 || true)
+    if [[ -n "$CLUSTER_NAME" ]]; then
+        CLUSTER_TYPE="EDB"
+        info "Auto-discovered WfPS EDB cluster: $CLUSTER_NAME"
+        return 0
+    fi
+
+    # Check for IBM CNPG cluster
+    CLUSTER_NAME=$(${CLI_CMD} get clusters.pg.ibm.com -n "$NAMESPACE" \
+        --no-headers --ignore-not-found 2>/dev/null \
+        | awk '{print $1}' \
+        | grep -E -- "-postgre$" \
+        | grep -v "^postgres-cp4ba$" \
+        | head -n 1 || true)
+    if [[ -n "$CLUSTER_NAME" ]]; then
+        CLUSTER_TYPE="CNPG"
+        info "Auto-discovered WfPS IBM CNPG cluster: $CLUSTER_NAME"
+        return 0
+    fi
+
+    error "No WfPS PostgreSQL (EDB or IBM CNPG) cluster found in namespace '$NAMESPACE'."
+    exit 1
 }
 
 # ------------------------------------------------------------------------------
@@ -229,20 +274,26 @@ function snapshot_was_tables() {
 # ------------------------------------------------------------------------------
 function do_backup() {
     info "================================================================="
-    info "WfPS EDB → CNPG Backup  |  namespace: $NAMESPACE"
+    info "WfPS Database Backup  |  namespace: $NAMESPACE"
     info "================================================================="
 
-    resolve_wfps_edb_cluster     # sets CLUSTER_NAME in this shell (not a subshell)
-    local edb_pod
-    edb_pod=$(find_wfps_edb_pod)
-    info "Using EDB pod: $edb_pod"
+    resolve_wfps_cluster_for_backup     # sets CLUSTER_NAME and CLUSTER_TYPE
+    local backup_pod
+    if [[ "$CLUSTER_TYPE" == "EDB" ]]; then
+        backup_pod=$(find_wfps_edb_pod)
+        info "Using EDB pod: $backup_pod"
+    else
+        backup_pod=$(find_wfps_cnpg_pod)
+        info "Using IBM CNPG pod: $backup_pod"
+    fi
 
     mkdir -p "$BACKUP_DIR"
     info "Backup directory: $BACKUP_DIR"
     echo "$CLUSTER_NAME" > "${BACKUP_DIR}/cluster_name.txt"
+    echo "$CLUSTER_TYPE" > "${BACKUP_DIR}/cluster_type.txt"
 
     # --- Kubernetes state: WfPSRuntime CR + secrets + pod identity ---
-    info "Step 1/5: Backing up Kubernetes resources..."
+    info "Step 1/6: Backing up Kubernetes resources..."
     backup_wfps_cr
     backup_wfps_secrets
 
@@ -259,12 +310,12 @@ function do_backup() {
     fi
 
     # --- Pre-migration snapshot of was_* table ownership ---
-    info "Step 2/5: Snapshotting Liberty recovery log table ownership..."
-    snapshot_was_tables "$edb_pod"
+    info "Step 2/6: Snapshotting Liberty recovery log table ownership..."
+    snapshot_was_tables "$backup_pod"
 
     # --- Global roles and password hashes ---
-    info "Step 3/5: Exporting global roles and credentials..."
-    ${CLI_CMD} exec -i "$edb_pod" -n "$NAMESPACE" -c postgres -- \
+    info "Step 3/6: Exporting global roles and credentials..."
+    ${CLI_CMD} exec -i "$backup_pod" -n "$NAMESPACE" -c postgres -- \
         pg_dumpall -U postgres --globals-only > "${BACKUP_DIR}/globals.sql" \
         || { error "Failed to export globals."; exit 1; }
     info "  Globals exported -> ${BACKUP_DIR}/globals.sql"
@@ -272,8 +323,8 @@ function do_backup() {
     # --- wfpsdb ownership grant (ALTER DATABASE wfpsdb OWNER TO wfpsuser) ---
     # Backed up separately so it can be re-applied after restore even if
     # pg_dumpall globals restore skips it on a pre-existing role.
-    info "Step 4/5: Exporting wfpsdb ownership grant..."
-    ${CLI_CMD} exec -i "$edb_pod" -n "$NAMESPACE" -c postgres -- psql -U postgres -t -A -c \
+    info "Step 4/6: Exporting wfpsdb ownership grant..."
+    ${CLI_CMD} exec -i "$backup_pod" -n "$NAMESPACE" -c postgres -- psql -U postgres -t -A -c \
         "SELECT 'ALTER DATABASE ' || quote_ident(d.datname)
               || ' OWNER TO ' || quote_ident(r.rolname) || ';'
          FROM pg_database d
@@ -283,18 +334,106 @@ function do_backup() {
     info "  Ownership grant exported -> ${BACKUP_DIR}/db_ownership_grants.sql"
 
     # --- Full database dump ---
-    info "Step 5/5: Dumping wfpsdb..."
-    ${CLI_CMD} exec -i "$edb_pod" -n "$NAMESPACE" -c postgres -- \
+    info "Step 5/6: Dumping wfpsdb..."
+    ${CLI_CMD} exec -i "$backup_pod" -n "$NAMESPACE" -c postgres -- \
         pg_dump -U postgres -Fc -d wfpsdb > "${BACKUP_DIR}/wfpsdb.dump" \
         || { error "Failed to dump wfpsdb."; exit 1; }
     info "  wfpsdb dumped -> ${BACKUP_DIR}/wfpsdb.dump"
 
+    # --- Post-backup cleanup for EDB migration ---
+    # Deletes old EDB cluster and PVCs only AFTER backup is verified.
+    # Skipped for IBM PG -> IBM PG in-place upgrades.
+    cleanup_old_edb_cluster
+
     info "================================================================="
-    info "SUCCESS: WfPS EDB backup complete."
+    info "SUCCESS: WfPS database ($CLUSTER_TYPE) backup complete."
     info "Backup location: $BACKUP_DIR"
     ls -lh "$BACKUP_DIR"
     info "The upgradeOperator process will continue with the operator upgrade."
     info "================================================================="
+}
+
+# ------------------------------------------------------------------------------
+# cleanup_old_edb_cluster
+# Deletes the old EDB PostgreSQL cluster and its PVCs AFTER a verified backup.
+# Only runs when CLUSTER_TYPE == "EDB". This ensures the IBM PG (CNPG) operator
+# has a clean namespace to create the new PVC and initdb pod without collisions.
+# For IBM PG in-place upgrades (CLUSTER_TYPE == "CNPG"), this step is skipped.
+# ------------------------------------------------------------------------------
+function cleanup_old_edb_cluster() {
+    if [[ "$CLUSTER_TYPE" != "EDB" ]]; then
+        info "Step 6/6: Cluster is not EDB ($CLUSTER_TYPE). Skipping EDB cleanup."
+        return 0
+    fi
+
+    info "Step 6/6: Cleaning up old EDB PostgreSQL cluster, services, and PVCs after verified backup..."
+    local edb_cluster="$CLUSTER_NAME"
+    info "  Deleting old EDB cluster CR: $edb_cluster"
+    ${CLI_CMD} delete cluster.postgresql.k8s.enterprisedb.io "$edb_cluster" -n "$NAMESPACE" --wait=false 2>/dev/null || true
+
+    # Delete old EDB services to prevent CNPG ownership conflict ("refusing to reconcile service ... not owned by the cluster")
+    info "  Deleting old EDB service(s)..."
+    ${CLI_CMD} delete svc "${edb_cluster}-rw" -n "$NAMESPACE" --ignore-not-found=true 2>/dev/null || true
+    ${CLI_CMD} delete svc "${edb_cluster}-ro" -n "$NAMESPACE" --ignore-not-found=true 2>/dev/null || true
+    ${CLI_CMD} delete svc "${edb_cluster}-r" -n "$NAMESPACE" --ignore-not-found=true 2>/dev/null || true
+    ${CLI_CMD} delete svc "${edb_cluster}-any" -n "$NAMESPACE" --ignore-not-found=true 2>/dev/null || true
+
+    local svcs
+    svcs=$(${CLI_CMD} get svc -n "$NAMESPACE" --no-headers 2>/dev/null | grep "^${edb_cluster}-" | awk '{print $1}' || true)
+    if [[ -n "$svcs" ]]; then
+        echo "$svcs" | xargs ${CLI_CMD} delete svc -n "$NAMESPACE" --wait=false 2>/dev/null || true
+    fi
+
+    # Delete old EDB PVCs matching ${edb_cluster}-*
+    local pvcs
+    pvcs=$(${CLI_CMD} get pvc -n "$NAMESPACE" --no-headers 2>/dev/null | grep "^${edb_cluster}-" | awk '{print $1}' || true)
+    if [[ -n "$pvcs" ]]; then
+        info "  Deleting old EDB PVC(s):"
+        echo "$pvcs" | while read -r p; do
+            [[ -n "$p" ]] && info "    - $p"
+        done
+        echo "$pvcs" | xargs ${CLI_CMD} delete pvc -n "$NAMESPACE" --wait=false 2>/dev/null || true
+    fi
+
+    # Wait for old EDB pods, services, and PVCs to be completely gone
+    info "  Waiting for old EDB resources to terminate..."
+    local wait_time=0
+    while true; do
+        local remaining_pods remaining_pvcs remaining_svcs
+        remaining_pods=$(${CLI_CMD} get pods -n "$NAMESPACE" --no-headers 2>/dev/null | grep "^${edb_cluster}-" | wc -l | tr -d ' ')
+        remaining_pvcs=$(${CLI_CMD} get pvc -n "$NAMESPACE" --no-headers 2>/dev/null | grep "^${edb_cluster}-" | wc -l | tr -d ' ')
+        remaining_svcs=$(${CLI_CMD} get svc -n "$NAMESPACE" --no-headers 2>/dev/null | grep "^${edb_cluster}-" | wc -l | tr -d ' ')
+
+        if [[ "$remaining_pods" -eq 0 && "$remaining_pvcs" -eq 0 && "$remaining_svcs" -eq 0 ]]; then
+            info "  ✓ Old EDB cluster, services, and PVCs successfully removed."
+            break
+        fi
+
+        if [[ $wait_time -ge 120 ]]; then
+            warning "  Timed out waiting for old EDB resources to terminate. Clearing any stuck finalizers..."
+            if ${CLI_CMD} get cluster.postgresql.k8s.enterprisedb.io "$edb_cluster" -n "$NAMESPACE" &>/dev/null; then
+                ${CLI_CMD} patch cluster.postgresql.k8s.enterprisedb.io "$edb_cluster" -n "$NAMESPACE" -p '{"metadata":{"finalizers":null}}' --type=merge 2>/dev/null || true
+            fi
+            if [[ "$remaining_pvcs" -gt 0 ]]; then
+                local stuck_pvcs
+                stuck_pvcs=$(${CLI_CMD} get pvc -n "$NAMESPACE" --no-headers 2>/dev/null | grep "^${edb_cluster}-" | awk '{print $1}' || true)
+                for p in $stuck_pvcs; do
+                    ${CLI_CMD} patch pvc "$p" -n "$NAMESPACE" -p '{"metadata":{"finalizers":null}}' --type=merge 2>/dev/null || true
+                done
+            fi
+            if [[ "$remaining_svcs" -gt 0 ]]; then
+                local stuck_svcs
+                stuck_svcs=$(${CLI_CMD} get svc -n "$NAMESPACE" --no-headers 2>/dev/null | grep "^${edb_cluster}-" | awk '{print $1}' || true)
+                for s in $stuck_svcs; do
+                    ${CLI_CMD} delete svc "$s" -n "$NAMESPACE" --wait=false 2>/dev/null || true
+                done
+            fi
+            break
+        fi
+
+        sleep 5
+        wait_time=$((wait_time + 5))
+    done
 }
 
 # ------------------------------------------------------------------------------
@@ -1264,166 +1403,34 @@ function do_restore() {
             -p '{"spec":{"publishNotReadyAddresses":true}}' 2>/dev/null || true
     done
 
-    # OpenSearch: ensure opensearch-ibm-elasticsearch-srv ClusterIP service exists.
-    # WfPS hardcodes PFS_REMOTEELASTICSEARCH_ENDPOINTS to this legacy name. The old
-    # ibm-elasticsearch-operator removes it during quiesce; the new OpenSearch operator
-    # does not recreate it. Without a valid ClusterIP here Liberty gets CWMFS8253W and
-    # the health endpoint returns 404, keeping the pod stuck at 0/1 Running.
-    info "Ensuring opensearch-ibm-elasticsearch-srv ClusterIP service exists..."
-    local _os_svc_ok=false
-    if ${CLI_CMD} get svc opensearch-ibm-elasticsearch-srv -n "$NAMESPACE" &>/dev/null; then
-        local _sel_key
-        _sel_key=$(${CLI_CMD} get svc opensearch-ibm-elasticsearch-srv -n "$NAMESPACE" \
-            -o jsonpath='{.spec.selector}' 2>/dev/null | \
-            python3 -c "import sys,json; d=json.load(sys.stdin); print(list(d.keys())[0] if d else '')" 2>/dev/null || true)
-        if [[ "$_sel_key" =~ ^olm\. ]]; then
-            warning "  Existing opensearch-ibm-elasticsearch-srv has invalid OLM selector — deleting and recreating..."
-            ${CLI_CMD} delete svc opensearch-ibm-elasticsearch-srv -n "$NAMESPACE" >/dev/null 2>&1 || true
-        else
-            info "  opensearch-ibm-elasticsearch-srv already exists with valid selector — skipping."
-            _os_svc_ok=true
-        fi
-    fi
-
-    if [[ "$_os_svc_ok" == "false" ]]; then
-        # Discover selector from headless opensearch/elasticsearch service (most reliable)
-        local _os_sel_key="" _os_sel_val="" _os_src=""
-        local _os_headless
-        _os_headless=$(${CLI_CMD} get svc -n "$NAMESPACE" --no-headers \
-            -o custom-columns=":metadata.name,:spec.clusterIP" 2>/dev/null \
-            | awk '$2=="None"{print $1}' | grep -iE "opensearch|elasticsearch" || true)
-        for _s in $_os_headless; do
-            local _k _v
-            _k=$(${CLI_CMD} get svc "$_s" -n "$NAMESPACE" \
-                -o jsonpath='{.spec.selector}' 2>/dev/null | \
-                python3 -c "import sys,json; d=json.load(sys.stdin); k=list(d.keys()); print(k[0] if k else '')" 2>/dev/null || true)
-            _v=$(${CLI_CMD} get svc "$_s" -n "$NAMESPACE" \
-                -o jsonpath='{.spec.selector}' 2>/dev/null | \
-                python3 -c "import sys,json; d=json.load(sys.stdin); v=list(d.values()); print(v[0] if v else '')" 2>/dev/null || true)
-            if [[ -n "$_k" && -n "$_v" && ! "$_k" =~ ^(olm\.|control-plane|controller-) ]]; then
-                _os_sel_key="$_k"; _os_sel_val="$_v"; _os_src="$_s"; break
-            fi
-        done
-        # Fallback: scan ClusterIP opensearch services
-        if [[ -z "$_os_sel_key" ]]; then
-            local _os_candidates
-            _os_candidates=$(${CLI_CMD} get svc -n "$NAMESPACE" --no-headers \
-                -o custom-columns=":metadata.name,:spec.type" 2>/dev/null \
-                | awk '$2=="ClusterIP"{print $1}' \
-                | grep -iE "opensearch|elasticsearch" \
-                | grep -vE "^opensearch-ibm-elasticsearch-srv$" || true)
-            for _s in $_os_candidates; do
-                ${CLI_CMD} get svc "$_s" -n "$NAMESPACE" &>/dev/null || continue
-                local _k _v
-                _k=$(${CLI_CMD} get svc "$_s" -n "$NAMESPACE" \
-                    -o jsonpath='{.spec.selector}' 2>/dev/null | \
-                    python3 -c "import sys,json; d=json.load(sys.stdin); k=list(d.keys()); print(k[0] if k else '')" 2>/dev/null || true)
-                _v=$(${CLI_CMD} get svc "$_s" -n "$NAMESPACE" \
-                    -o jsonpath='{.spec.selector}' 2>/dev/null | \
-                    python3 -c "import sys,json; d=json.load(sys.stdin); v=list(d.values()); print(v[0] if v else '')" 2>/dev/null || true)
-                if [[ -n "$_k" && -n "$_v" && ! "$_k" =~ ^(olm\.|control-plane|controller-) ]]; then
-                    _os_sel_key="$_k"; _os_sel_val="$_v"; _os_src="$_s"; break
-                fi
-            done
-        fi
-
-        if [[ -n "$_os_sel_key" && -n "$_os_sel_val" ]]; then
-            info "  Creating opensearch-ibm-elasticsearch-srv (selector: ${_os_sel_key}=${_os_sel_val}, source: ${_os_src})..."
-            ${CLI_CMD} apply -f - 2>/dev/null <<EOF || warning "  Failed to create opensearch-ibm-elasticsearch-srv."
-apiVersion: v1
-kind: Service
-metadata:
-  name: opensearch-ibm-elasticsearch-srv
-  namespace: ${NAMESPACE}
-spec:
-  type: ClusterIP
-  selector:
-    ${_os_sel_key}: "${_os_sel_val}"
-  ports:
-  - name: https
-    port: 443
-    targetPort: 9200
-    protocol: TCP
-  - name: https-alt
-    port: 9200
-    targetPort: 9200
-    protocol: TCP
-EOF
-            info "  ✓ opensearch-ibm-elasticsearch-srv created."
-        else
-            warning "  Could not discover OpenSearch pod selector. Skipping service creation."
-            warning "  Run manually: oc get svc -n $NAMESPACE | grep -iE 'opensearch|elastic'"
-        fi
-    fi
-
-    # OpenSearch: disable TLS hostname verification via Liberty config dropin.
-    # The new OpenSearch operator issues a cert whose SANs don't include the legacy
-    # hostname 'opensearch-ibm-elasticsearch-srv'. Liberty's OpenSearch client
-    # rejects the cert with CWPKI0824E unless hostNameVerificationEnabled=false.
-    info "Ensuring OpenSearch TLS hostname verification dropin is present..."
-    local _liberty_secret
-    _liberty_secret=$(${CLI_CMD} get wfps -n "$NAMESPACE" \
-        -o jsonpath='{.items[0].spec.node.customize.libertyXMLSecret}' 2>/dev/null || true)
-    [[ -z "$_liberty_secret" ]] && _liberty_secret="custom-config-dropins"
-
-    if ${CLI_CMD} get secret "$_liberty_secret" -n "$NAMESPACE" &>/dev/null; then
-        local _already
-        _already=$(${CLI_CMD} get secret "$_liberty_secret" -n "$NAMESPACE" \
-            -o jsonpath='{.data.opensearch-ssl\.xml}' 2>/dev/null || true)
-        if [[ -n "$_already" ]]; then
-            info "  OpenSearch SSL dropin already present in '$_liberty_secret' — skipping."
-        else
-            local _ssl_xml _b64
-            _ssl_xml='<server>
-  <ibmPfs_elasticsearchClientConfig hostNameVerificationEnabled="false"/>
-</server>'
-            _b64=$(printf '%s' "$_ssl_xml" | base64 | tr -d '\n')
-            ${CLI_CMD} patch secret "$_liberty_secret" -n "$NAMESPACE" --type=json \
-                -p="[{\"op\":\"add\",\"path\":\"/data/opensearch-ssl.xml\",\"value\":\"${_b64}\"}]" \
-                2>/dev/null \
-                && info "  ✓ OpenSearch SSL dropin added to '$_liberty_secret'." \
-                || warning "  Failed to patch '$_liberty_secret'. CWPKI0824E errors may persist."
-        fi
-    else
-        warning "  libertyXMLSecret '$_liberty_secret' not found. Skipping OpenSearch SSL dropin."
-    fi
-
-    # Sync OpenSearch credentials into the WfPS security credential secret
-    info "Synchronizing OpenSearch credentials to WfPS security credential secret..."
-    local _os_admin_secret="opensearch-admin-user"
-    local _os_pass=""
-    if ${CLI_CMD} get secret "$_os_admin_secret" -n "$NAMESPACE" &>/dev/null; then
-        _os_pass=$(${CLI_CMD} get secret "$_os_admin_secret" -n "$NAMESPACE" \
-            -o jsonpath='{.data.opensearch-admin}' 2>/dev/null | base64 -d || true)
-        [[ -z "$_os_pass" ]] && _os_pass=$(${CLI_CMD} get secret "$_os_admin_secret" -n "$NAMESPACE" \
-            -o jsonpath='{.data.password}' 2>/dev/null | base64 -d || true)
-        if [[ -n "$_os_pass" ]]; then
-            local _sec_secrets
-            _sec_secrets=$(${CLI_CMD} get secret -n "$NAMESPACE" --no-headers \
-                -o custom-columns=":metadata.name" | grep -E -- "-wfps-security-credential-secret$" || true)
-            for _sec in $_sec_secrets; do
-                local _xml
-                _xml=$(${CLI_CMD} get secret "$_sec" -n "$NAMESPACE" \
-                    -o jsonpath='{.data.processServer_variables_system\.xml}' 2>/dev/null | base64 -d || true)
-                if [[ -n "$_xml" && "$_xml" == *"pfs.remoteElasticsearch"* ]]; then
-                    local _upd _b64x
-                    _upd=$(echo "$_xml" | \
-                        sed "s|<variable name=\"pfs.remoteElasticsearch.username\" value=\".*\" />|<variable name=\"pfs.remoteElasticsearch.username\" value=\"opensearch-admin\" />|g" | \
-                        sed "s|<variable name=\"pfs.remoteElasticsearch.password\" value=\".*\" />|<variable name=\"pfs.remoteElasticsearch.password\" value=\"${_os_pass}\" />|g")
-                    _b64x=$(echo "$_upd" | base64 | tr -d '\n')
-                    ${CLI_CMD} patch secret "$_sec" -n "$NAMESPACE" --type='json' \
-                        -p="[{\"op\":\"replace\",\"path\":\"/data/processServer_variables_system.xml\",\"value\":\"${_b64x}\"}]" \
-                        2>/dev/null \
-                        && info "  ✓ OpenSearch credentials synced to '$_sec'." \
-                        || warning "  Failed to patch OpenSearch credentials in '$_sec'."
-                fi
-            done
-        fi
-    fi
-
     info "================================================================="
     info "SUCCESS: WfPS CNPG restore complete."
     info ""
+    # info "  1. wfpsuser role verified (CNPG-managed, password NOT overwritten from EDB backup)"
+    # info "  2. wfpsdb restored (pg_restore --no-tablespaces --exit-on-error, original ownership preserved)"
+    # info "     - Objects restored owned by wfpsuser — dbConfig ALTER TABLE works without errors"
+    # info "     - Schema upgrade runs against a clean old-version schema (no 'column already exists')"
+    # info "  3. wfpsdb ownership grant re-applied"
+    # info "  4. Tables and enum types moved from public → wfpsuser schema"
+    # info "     - Ensures search_path=wfpsuser resolves the correct data-bearing tables"
+    # info "  5. WfPS dbConfig schema gaps filled (recorded-but-not-executed transactions)"
+    # info "     - id_2026-03-14: freeze_execution CHAR(1), freeze_start_time TIMESTAMP + IDX8_SNAPSHOT_FREEZE"
+    # info "     - id_2019_10_25: field5 CHAR(1) on 22 WfPS tables"
+    # info "     - Fixes: CWLLG2015E 'column freeze_start_time/field5 does not exist'"
+    # info "     - Fixes: CWLPS1105 'Database schema upgrade failed'"
+    # info "     - Fixes: CWLLG2035E 'registry.tw.xml not found' (downstream of ImportFileHelper crash)"
+    # info "     - All DDL is idempotent (IF NOT EXISTS) — safe to run on any environment"
+    # info "  6. wfpsuser schema + credentials + privileges set from CNPG app secret"
+    # info "     - wfpsuser schema owned by wfpsuser"
+    # info "     - search_path set to wfpsuser, public on role and database"
+    # info "     - GRANTs cover all restored objects"
+    # info "  7. Stale Liberty JDBC recovery log tables (was_*) dropped from wfpsdb"
+    # info "     - Fixes: CWRLS0008/CWRLS0009 'relation was_partner_log_ri_pod0 does not exist'"
+    # info "     - Liberty recreates the tables in wfpsuser schema on first startup"
+    # info "  8. Orphaned prepared (in-doubt 2PC) transactions rolled back in wfpsdb"
+    # info "     - Prevents: PGXAException 'prepared transaction does not exist' FFDC storm"
+    # info "     - Prevents: Liberty Recovery Manager retry loop on every pod restart"
+    # info "  9. WfPS secrets checked and restored if missing"
     info "  wfpsuser connectivity to wfpsdb verified"
     info ""
     info "Monitor WfPS pods:"

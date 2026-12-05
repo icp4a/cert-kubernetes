@@ -1834,59 +1834,71 @@ function check_property_file(){
         fi
     fi
 
-    # Check keystorePassword in ibm-fncm-secret and ibm-ban-secret must exceed 16 characters when fips enabled.
+    # Check keystorePassword minimum length requirements.
+    # DBACLD-252475: Unconditional minimum of 6 characters enforced by Java keytool (PKCS12/JDK17, RFC 7292).
+    #                A password shorter than 6 characters causes every keytool cert import to fail, leaving an
+    #                empty SSL truststore and putting the entire Content stack into CrashLoopBackOff.
+    # Pre-existing:  When FIPS is enabled the minimum is raised to 16 characters.
     fips_flag="$(prop_user_profile_property_file CP4BA.ENABLE_FIPS)"
     fips_flag=$(sed -e 's/^"//' -e 's/"$//' <<<"$fips_flag")
     fips_flag=$(echo "$fips_flag" | tr '[:upper:]' '[:lower:]')
 
     if [[ " ${pattern_cr_arr[@]}" =~ "workflow-runtime" || " ${pattern_cr_arr[@]}" =~ "workflow-authoring" || " ${pattern_cr_arr[@]}" =~ "workstreams" || " ${pattern_cr_arr[@]}" =~ "content" || " ${pattern_cr_arr[@]}" =~ "document_processing" || "${optional_component_cr_arr[@]}" =~ "ae_data_persistence" ]]; then
-        if [[ (! -z $fips_flag) && $fips_flag == "true" ]]; then
-            content_tmp_keystorepwd="$(prop_user_profile_property_file CONTENT.KEYSTORE_PASSWORD)"
-            if [[ ! -z $content_tmp_keystorepwd ]]; then
-                content_tmp_keystorepwd=$(sed -e 's/^"//' -e 's/"$//' <<<"$content_tmp_keystorepwd")
-                if [[ ${#content_tmp_keystorepwd} -lt 16 ]]; then
-                    fail "CONTENT.KEYSTORE_PASSWORD must exceed 16 characters when fips enabled in cp4ba_user_profile.property."
-                    error_value_tag=1
-                fi
+        content_tmp_keystorepwd="$(prop_user_profile_property_file CONTENT.KEYSTORE_PASSWORD)"
+        if [[ ! -z $content_tmp_keystorepwd ]]; then
+            content_tmp_keystorepwd=$(sed -e 's/^"//' -e 's/"$//' <<<"$content_tmp_keystorepwd")
+            # DBACLD-252475: PKCS12/JDK17 hard minimum — 6 characters.
+            if [[ (! -z $fips_flag) && $fips_flag == "true" && ${#content_tmp_keystorepwd} -lt 16 ]]; then
+                fail "CONTENT.KEYSTORE_PASSWORD must exceed 16 characters when fips enabled in cp4ba_user_profile.property."
+                error_value_tag=1
+            elif [[ ${#content_tmp_keystorepwd} -lt 6 ]]; then
+                fail "CONTENT.KEYSTORE_PASSWORD must be at least 6 characters in cp4ba_user_profile.property (Java keytool PKCS12/JDK17 minimum, RFC 7292). A shorter password causes SSL truststore creation to fail and all Content stack pods enter CrashLoopBackOff. [DBACLD-252475]"
+                error_value_tag=1
             fi
         fi
     fi
 
     if [[ " ${foundation_component_arr[@]}" =~ "BAN" ]]; then
-        if [[ (! -z $fips_flag) && $fips_flag == "true" ]]; then
-            ban_tmp_keystorepwd="$(prop_user_profile_property_file BAN.KEYSTORE_PASSWORD)"
-            if [[ ! -z $ban_tmp_keystorepwd ]]; then
-                ban_tmp_keystorepwd=$(sed -e 's/^"//' -e 's/"$//' <<<"$ban_tmp_keystorepwd")
-                if [[ ${#ban_tmp_keystorepwd} -lt 16 ]]; then
-                    fail "BAN.KEYSTORE_PASSWORD must exceed 16 characters when fips enabled in cp4ba_user_profile.property."
-                    error_value_tag=1
-                fi
+        ban_tmp_keystorepwd="$(prop_user_profile_property_file BAN.KEYSTORE_PASSWORD)"
+        if [[ ! -z $ban_tmp_keystorepwd ]]; then
+            ban_tmp_keystorepwd=$(sed -e 's/^"//' -e 's/"$//' <<<"$ban_tmp_keystorepwd")
+            # DBACLD-252475: PKCS12/JDK17 hard minimum — 6 characters.
+            if [[ (! -z $fips_flag) && $fips_flag == "true" && ${#ban_tmp_keystorepwd} -lt 16 ]]; then
+                fail "BAN.KEYSTORE_PASSWORD must exceed 16 characters when fips enabled in cp4ba_user_profile.property."
+                error_value_tag=1
+            elif [[ ${#ban_tmp_keystorepwd} -lt 6 ]]; then
+                fail "BAN.KEYSTORE_PASSWORD must be at least 6 characters in cp4ba_user_profile.property (Java keytool PKCS12/JDK17 minimum, RFC 7292). A shorter password causes SSL truststore creation to fail and all Content stack pods enter CrashLoopBackOff. [DBACLD-252475]"
+                error_value_tag=1
             fi
         fi
     fi
 
     if [[ " ${optional_component_cr_arr[@]}" =~ "iccsap" ]]; then
-        if [[ (! -z $fips_flag) && $fips_flag == "true" ]]; then
-            iccsap_tmp_keystorepwd="$(prop_user_profile_property_file ICCSAP.KEYSTORE_PASSWORD)"
-            if [[ ! -z $iccsap_tmp_keystorepwd ]]; then
-                iccsap_tmp_keystorepwd=$(sed -e 's/^"//' -e 's/"$//' <<<"$iccsap_tmp_keystorepwd")
-                if [[ ${#iccsap_tmp_keystorepwd} -lt 16 ]]; then
-                    fail "ICCSAP.KEYSTORE_PASSWORD must exceed 16 characters when fips enabled in cp4ba_user_profile.property."
-                    error_value_tag=1
-                fi
+        iccsap_tmp_keystorepwd="$(prop_user_profile_property_file ICCSAP.KEYSTORE_PASSWORD)"
+        if [[ ! -z $iccsap_tmp_keystorepwd ]]; then
+            iccsap_tmp_keystorepwd=$(sed -e 's/^"//' -e 's/"$//' <<<"$iccsap_tmp_keystorepwd")
+            # DBACLD-252475: PKCS12/JDK17 hard minimum — 6 characters.
+            if [[ (! -z $fips_flag) && $fips_flag == "true" && ${#iccsap_tmp_keystorepwd} -lt 16 ]]; then
+                fail "ICCSAP.KEYSTORE_PASSWORD must exceed 16 characters when fips enabled in cp4ba_user_profile.property."
+                error_value_tag=1
+            elif [[ ${#iccsap_tmp_keystorepwd} -lt 6 ]]; then
+                fail "ICCSAP.KEYSTORE_PASSWORD must be at least 6 characters in cp4ba_user_profile.property (Java keytool PKCS12/JDK17 minimum, RFC 7292). A shorter password causes SSL truststore creation to fail and all Content stack pods enter CrashLoopBackOff. [DBACLD-252475]"
+                error_value_tag=1
             fi
         fi
     fi
 
     if [[ " ${optional_component_cr_arr[@]}" =~ "ier" ]]; then
-        if [[ (! -z $fips_flag) && $fips_flag == "true" ]]; then
-            ier_tmp_keystorepwd="$(prop_user_profile_property_file IER.KEYSTORE_PASSWORD)"
-            if [[ ! -z $ier_tmp_keystorepwd ]]; then
-                ier_tmp_keystorepwd=$(sed -e 's/^"//' -e 's/"$//' <<<"$ier_tmp_keystorepwd")
-                if [[ ${#ier_tmp_keystorepwd} -lt 16 ]]; then
-                    fail "IER.KEYSTORE_PASSWORD must exceed 16 characters when fips enabled in cp4ba_user_profile.property."
-                    error_value_tag=1
-                fi
+        ier_tmp_keystorepwd="$(prop_user_profile_property_file IER.KEYSTORE_PASSWORD)"
+        if [[ ! -z $ier_tmp_keystorepwd ]]; then
+            ier_tmp_keystorepwd=$(sed -e 's/^"//' -e 's/"$//' <<<"$ier_tmp_keystorepwd")
+            # DBACLD-252475: PKCS12/JDK17 hard minimum — 6 characters.
+            if [[ (! -z $fips_flag) && $fips_flag == "true" && ${#ier_tmp_keystorepwd} -lt 16 ]]; then
+                fail "IER.KEYSTORE_PASSWORD must exceed 16 characters when fips enabled in cp4ba_user_profile.property."
+                error_value_tag=1
+            elif [[ ${#ier_tmp_keystorepwd} -lt 6 ]]; then
+                fail "IER.KEYSTORE_PASSWORD must be at least 6 characters in cp4ba_user_profile.property (Java keytool PKCS12/JDK17 minimum, RFC 7292). A shorter password causes SSL truststore creation to fail and all Content stack pods enter CrashLoopBackOff. [DBACLD-252475]"
+                error_value_tag=1
             fi
         fi
     fi
@@ -3864,8 +3876,8 @@ element_val.ORACLE_URL_WITHOUT_WALLET_DIRECTORY=\"(DESCRIPTION=(ADDRESS=(PROTOCO
     success "DB Server property file for CP4BA has been created.\n"
     fi
 
-    > ${LDAP_PROPERTY_FILE}
-    if [[ ! ("${#pattern_cr_arr[@]}" -eq "1" && "${pattern_cr_arr[@]}" =~ "workflow-process-service" && $LDAP_WFPS_AUTHORING == "No") ]]; then
+    if [[ ! ("${#pattern_cr_arr[@]}" -eq "1" && "${pattern_cr_arr[@]}" =~ "workflow-process-service" && $LDAP_WFPS_AUTHORING == "No") && "$LDAP_TYPE" != "EXTERNAL_IDP" ]]; then
+        > ${LDAP_PROPERTY_FILE}
         wait_msg "Creating LDAP Server property file for CP4BA"
 
         tip="## Property file for ${LDAP_TYPE} ##"
@@ -4188,13 +4200,13 @@ element_val.ORACLE_URL_WITHOUT_WALLET_DIRECTORY=\"(DESCRIPTION=(ADDRESS=(PROTOCO
         echo "CONTENT.LTPA_PASSWORD=\"{Base64}<Required>\"" >> ${USER_PROFILE_PROPERTY_FILE}
         echo "" >> ${USER_PROFILE_PROPERTY_FILE}
         echo "## Provide a string for keystorePassword in the ibm-fncm-secret that will be used when creating the keystore." >> ${USER_PROFILE_PROPERTY_FILE}
-        echo "## If password has special characters then Base64 encoded with {Base64} prefix, otherwise use plain text. (NOTES: CONTENT.KEYSTORE_PASSWORD must exceed 16 characters when fips enabled.)" >> ${USER_PROFILE_PROPERTY_FILE}
+        echo "## If password has special characters then Base64 encoded with {Base64} prefix, otherwise use plain text. (NOTES: minimum 6 characters required by Java keytool PKCS12/JDK17 [DBACLD-252475]; must exceed 16 characters when fips enabled.)" >> ${USER_PROFILE_PROPERTY_FILE}
         echo "CONTENT.KEYSTORE_PASSWORD=\"{Base64}<Required>\"" >> ${USER_PROFILE_PROPERTY_FILE}
         echo "" >> ${USER_PROFILE_PROPERTY_FILE}
         # If select ICCSAP, add keystorePassword
         if [[ " ${optional_component_cr_arr[@]} " =~ "iccsap" ]]; then
             echo "## Provide a string for keystorePassword in the ibm-iccsap-secret that will be used when creating the keystore." >> ${USER_PROFILE_PROPERTY_FILE}
-            echo "## If password has special characters then Base64 encoded with {Base64} prefix, otherwise use plain text. (NOTES: ICCSAP.KEYSTORE_PASSWORD must exceed 16 characters when fips enabled.)" >> ${USER_PROFILE_PROPERTY_FILE}
+            echo "## If password has special characters then Base64 encoded with {Base64} prefix, otherwise use plain text. (NOTES: minimum 6 characters required by Java keytool PKCS12/JDK17 [DBACLD-252475]; must exceed 16 characters when fips enabled.)" >> ${USER_PROFILE_PROPERTY_FILE}
             echo "ICCSAP.KEYSTORE_PASSWORD=\"{Base64}<Required>\"" >> ${USER_PROFILE_PROPERTY_FILE}
             echo "" >> ${USER_PROFILE_PROPERTY_FILE}
         fi
@@ -4212,7 +4224,7 @@ element_val.ORACLE_URL_WITHOUT_WALLET_DIRECTORY=\"(DESCRIPTION=(ADDRESS=(PROTOCO
         # if select IER
         if [[ " ${optional_component_cr_arr[@]} " =~ "ier" ]]; then
             echo "## Provide a string for keystorePassword in the ibm-ier-secret that will be used when creating the keystore." >> ${USER_PROFILE_PROPERTY_FILE}
-            echo "## If password has special characters then Base64 encoded with {Base64} prefix, otherwise use plain text. (NOTES: IER.KEYSTORE_PASSWORD must exceed 16 characters when fips enabled.)" >> ${USER_PROFILE_PROPERTY_FILE}
+            echo "## If password has special characters then Base64 encoded with {Base64} prefix, otherwise use plain text. (NOTES: minimum 6 characters required by Java keytool PKCS12/JDK17 [DBACLD-252475]; must exceed 16 characters when fips enabled.)" >> ${USER_PROFILE_PROPERTY_FILE}
             echo "IER.KEYSTORE_PASSWORD=\"{Base64}<Required>\"" >> ${USER_PROFILE_PROPERTY_FILE}
             echo "" >> ${USER_PROFILE_PROPERTY_FILE}
         fi
@@ -4781,7 +4793,7 @@ element_val.ORACLE_URL_WITHOUT_WALLET_DIRECTORY=\"(DESCRIPTION=(ADDRESS=(PROTOCO
             echo "BAN.LTPA_PASSWORD=\"{Base64}<Required>\"" >> ${USER_PROFILE_PROPERTY_FILE}
             echo "" >> ${USER_PROFILE_PROPERTY_FILE}
             echo "## Provide a string for keystorePassword in the ibm-ban-secret that will be used when creating the keystore." >> ${USER_PROFILE_PROPERTY_FILE}
-            echo "## If password has special characters then Base64 encoded with {Base64} prefix, otherwise use plain text. (NOTES: BAN.KEYSTORE_PASSWORD must exceed 16 characters when fips enabled.)" >> ${USER_PROFILE_PROPERTY_FILE}
+            echo "## If password has special characters then Base64 encoded with {Base64} prefix, otherwise use plain text. (NOTES: minimum 6 characters required by Java keytool PKCS12/JDK17 [DBACLD-252475]; must exceed 16 characters when fips enabled.)" >> ${USER_PROFILE_PROPERTY_FILE}
             echo "BAN.KEYSTORE_PASSWORD=\"{Base64}<Required>\"" >> ${USER_PROFILE_PROPERTY_FILE}
             echo "" >> ${USER_PROFILE_PROPERTY_FILE}
 
@@ -6033,7 +6045,7 @@ fi
         fi
     fi
 
-    if [[ ! ("${#pattern_cr_arr[@]}" -eq "1" && "${pattern_cr_arr[@]}" =~ "workflow-process-service" && $LDAP_WFPS_AUTHORING == "No") ]]; then
+    if [[ ! ("${#pattern_cr_arr[@]}" -eq "1" && "${pattern_cr_arr[@]}" =~ "workflow-process-service" && $LDAP_WFPS_AUTHORING == "No") && "$LDAP_TYPE" != "EXTERNAL_IDP" ]]; then
         ${SED_COMMAND} "s|LDAP_BIND_DN_PASSWORD=\"\"|LDAP_BIND_DN_PASSWORD=\"{Base64}<Required>\"|g" ${LDAP_PROPERTY_FILE}
         ${SED_COMMAND} "s|=\"\"|=\"<Required>\"|g" ${LDAP_PROPERTY_FILE}
         ${SED_COMMAND} 's/LC_AD_GC_HOST="<Required>"/LC_AD_GC_HOST=""/g' ${LDAP_PROPERTY_FILE}
@@ -8170,6 +8182,7 @@ function select_ldap_type(){
             *) echo "invalid option $REPLY";;
         esac
     done
+    printf "%s\n" "$REPLY"
 
     msgRed "You can change the parameter \"LDAP_SSL_ENABLED\" in the property file \"$LDAP_PROPERTY_FILE\" later. \"LDAP_SSL_ENABLED\" is \"TRUE\" by default."
 }
@@ -8199,6 +8212,7 @@ function select_profile_type(){
                 *) echo "invalid option $REPLY";;
             esac
         done
+        printf "%s\n" "$REPLY"
     else
         options_var=("small" "medium" "large")
         for i in ${!options_var[@]}; do
@@ -8314,6 +8328,7 @@ function select_db_type(){
             *) echo "invalid option $REPLY";;
         esac
     done
+    printf "%s\n" "$REPLY"
 
     # Ask user if they want to use external PostgreSQL for ADPGG/ADS when using non-PostgreSQL databases
     # Only ask when document_processing or decisions patterns are selected
@@ -8337,7 +8352,7 @@ function set_external_ldap(){
     printf "\n"
 
     while true; do
-        printf "\x1B[1mWill an external LDAP be used as part of the configuration?: \x1B[0m"
+        printf "\x1B[1mWill an external LDAP be used as part of the configuration?: \x1B[0m\n"
 
         read -erp "" ans
         case "$ans" in
@@ -8480,6 +8495,7 @@ function select_baw_only(){
             *) echo "invalid option $REPLY";;
         esac
     done
+    printf "%s\n" "$REPLY"
 
     if [[ $PLATFORM_SELECTED == "other" ]]; then
         foundation_baw=("BAN" "RR" "UMS" "AE")
@@ -8612,49 +8628,71 @@ function input_information(){
 
 function select_objectstore_number(){
     content_os_number=""
-    while true; do
+    if [[ " ${pattern_cr_arr[@]}" =~ "document_processing" && " ${pattern_cr_arr[@]}" =~ "content" ]]; then
+        # Both patterns selected: ask separately for Content and Document Processing additional object stores
+        local content_additional_os=""
+        local dp_additional_os=""
+
         printf "\n"
-        if [[ " ${pattern_cr_arr[@]}" =~ "document_processing" ]]; then
-            info "One default FNCM object store \"DEVOS1\" is added into property file. You could add more custom object store for ADP/Content pattern."
-        fi
+        info "One default object store \"DEVOS1\" is added into property file for Document Processing. You could add more custom object stores for Document Processing and Content capabilities."
 
-        if [[ " ${pattern_cr_arr[@]}" =~ "document_processing" && (! " ${pattern_cr_arr[@]}" =~ "content") ]]; then
-            printf "\x1B[1mHow many additional object stores will be deployed for the document processing pattern? \x1B[0m\n"
-        elif [[ " ${pattern_cr_arr[@]}" =~ "content" && (! " ${pattern_cr_arr[@]}" =~ "document_processing") ]]; then
-            printf "\x1B[1mHow many object stores will be deployed for the content pattern? \x1B[0m\n"
-        elif [[ " ${pattern_cr_arr[@]}" =~ "document_processing" && " ${pattern_cr_arr[@]}" =~ "content" ]]; then
-            printf "\x1B[1mHow many object stores will be deployed for the content pattern and how many additional object stores will be deployed for the document processing pattern? \x1B[0m\n"
-        fi
-
-        if [[ " ${pattern_cr_arr[@]}" =~ "document_processing" && (! " ${pattern_cr_arr[@]}" =~ "content") ]]; then
-            read -erp "" content_os_number
-            [[ $content_os_number =~ ^[0-9]+$ ]] || { printf '%b\n' "\x1B[1;31mEnter a valid number [0 to 10]\x1B[0m"; continue; }
-            if [ "$content_os_number" -ge 0 ] && [ "$content_os_number" -le 10 ]; then
+        # Ask for Content additional object stores
+        while true; do
+            printf "\x1B[1mHow many additional object stores do you want to create for Content capability? \x1B[0m"
+            read -rp "" content_additional_os
+            [[ $content_additional_os =~ ^[0-9]+$ ]] || { printf '%b\n' "\x1B[1;31mEnter a valid number [0 to 10]\x1B[0m"; continue; }
+            if [ "$content_additional_os" -ge 0 ] && [ "$content_additional_os" -le 10 ]; then
                 break
             else
                 printf '%b\n' "\x1B[1;31mEnter a valid number [0 to 10]\x1B[0m"
-                content_os_number=""
+                content_additional_os=""
             fi
-        elif [[ " ${pattern_cr_arr[@]}" =~ "document_processing" && " ${pattern_cr_arr[@]}" =~ "content" ]]; then
-            read -erp "" content_os_number
-            [[ $content_os_number =~ ^[0-9]+$ ]] || { printf '%b\n' "\x1B[1;31mEnter a valid number [1 to 10]\x1B[0m"; continue; }
-            if [ "$content_os_number" -ge 1 ] && [ "$content_os_number" -le 10 ]; then
+        done
+
+        # Ask for Document Processing additional object stores
+        while true; do
+            printf "\x1B[1mHow many additional object stores do you want to create for Document Processing capability? \x1B[0m"
+            read -rp "" dp_additional_os
+            [[ $dp_additional_os =~ ^[0-9]+$ ]] || { printf '%b\n' "\x1B[1;31mEnter a valid number [0 to 10]\x1B[0m"; continue; }
+            if [ "$dp_additional_os" -ge 0 ] && [ "$dp_additional_os" -le 10 ]; then
                 break
             else
-                printf '%b\n' "\x1B[1;31mEnter a valid number [1 to 10]\x1B[0m"
-                content_os_number=""
+                printf '%b\n' "\x1B[1;31mEnter a valid number [0 to 10]\x1B[0m"
+                dp_additional_os=""
             fi
-        elif [[ " ${pattern_cr_arr[@]}" =~ "content" && (! " ${pattern_cr_arr[@]}" =~ "document_processing") ]]; then
-            read -erp "" content_os_number
-            [[ $content_os_number =~ ^[0-9]+$ ]] || { printf '%b\n' "\x1B[1;31mEnter a valid number [1 to 10]\x1B[0m"; continue; }
-            if [ "$content_os_number" -ge 1 ] && [ "$content_os_number" -le 10 ]; then
-                break
-            else
-                printf '%b\n' "\x1B[1;31mEnter a valid number [1 to 10]\x1B[0m"
-                content_os_number=""
+        done
+
+        content_os_number=$(( content_additional_os + dp_additional_os ))
+    else
+        while true; do
+            printf "\n"
+            if [[ " ${pattern_cr_arr[@]}" =~ "document_processing" ]]; then
+                info "One default FNCM object store \"DEVOS1\" is added into property file. You could add more custom object store for ADP/Content pattern."
             fi
-        fi
-    done
+
+            if [[ " ${pattern_cr_arr[@]}" =~ "document_processing" && (! " ${pattern_cr_arr[@]}" =~ "content") ]]; then
+                printf "\x1B[1mHow many additional object stores will be deployed for the document processing pattern? \x1B[0m"
+                read -rp "" content_os_number
+                [[ $content_os_number =~ ^[0-9]+$ ]] || { printf '%b\n' "\x1B[1;31mEnter a valid number [0 to 10]\x1B[0m"; continue; }
+                if [ "$content_os_number" -ge 0 ] && [ "$content_os_number" -le 10 ]; then
+                    break
+                else
+                    printf '%b\n' "\x1B[1;31mEnter a valid number [0 to 10]\x1B[0m"
+                    content_os_number=""
+                fi
+            elif [[ " ${pattern_cr_arr[@]}" =~ "content" && (! " ${pattern_cr_arr[@]}" =~ "document_processing") ]]; then
+                printf "\x1B[1mHow many object stores will be deployed for the content pattern? \x1B[0m"
+                read -rp "" content_os_number
+                [[ $content_os_number =~ ^[0-9]+$ ]] || { printf '%b\n' "\x1B[1;31mEnter a valid number [1 to 10]\x1B[0m"; continue; }
+                if [ "$content_os_number" -ge 1 ] && [ "$content_os_number" -le 10 ]; then
+                    break
+                else
+                    printf '%b\n' "\x1B[1;31mEnter a valid number [1 to 10]\x1B[0m"
+                    content_os_number=""
+                fi
+            fi
+        done
+    fi
 }
 
 function select_db_server_number(){
@@ -9375,7 +9413,7 @@ function validate_prerequisites(){
         rm -rf ${im_external_db_cert_folder}/clientkey.pk8 2>&1 </dev/null
         openssl pkcs8 -topk8 -outform DER -in $postgres_clientkeyfile -out ${im_external_db_cert_folder}/clientkey.pk8 -nocrypt 2>&1 </dev/null
 
-        output=$($JAVA_CMD -Duser.language=$CP4BA_AUTO_LANGUAGE -Duser.country=$CP4BA_AUTO_REGION -Dcom.ibm.jsse2.overrideDefaultTLS=true -Djavax.net.ssl.trustStoreType=PKCS12 -cp "${DB_JDBC_NAME}/postgresql-42.7.13.jar:${DB_CONNECTION_JAR_PATH}/PostgresJDBCConnection.jar" PostgresConnection -h $dbserver -p $dbport -db $dbname -u $dbuser -pwd $dbuserpwd -sslmode verify-ca -ca $postgres_cafile -clientkey ${im_external_db_cert_folder}/clientkey.pk8 -clientcert $postgres_clientcertfile 2>&1)
+        output=$($JAVA_CMD -Duser.language=$CP4BA_AUTO_LANGUAGE -Duser.country=$CP4BA_AUTO_REGION -Dcom.ibm.jsse2.overrideDefaultTLS=true -Djavax.net.ssl.trustStoreType=PKCS12 -cp "${DB_JDBC_NAME}/postgresql-42.7.14.jar:${DB_CONNECTION_JAR_PATH}/PostgresJDBCConnection.jar" PostgresConnection -h $dbserver -p $dbport -db $dbname -u $dbuser -pwd $dbuserpwd -sslmode verify-ca -ca $postgres_cafile -clientkey ${im_external_db_cert_folder}/clientkey.pk8 -clientcert $postgres_clientcertfile 2>&1)
         retVal_verify_db_tmp=$?
         connection_time=$(echo "$output" | awk -F 'Round Trip time: ' '{print $2}' | awk '{print $1}')
         if [[ ! -z $connection_time ]]; then
@@ -9383,7 +9421,7 @@ function validate_prerequisites(){
         fi
 
         [[ retVal_verify_db_tmp -ne 0 ]] && \
-        warning "Execute: $JAVA_CMD -Duser.language=$CP4BA_AUTO_LANGUAGE -Duser.country=$CP4BA_AUTO_REGION -Dcom.ibm.jsse2.overrideDefaultTLS=true -Djavax.net.ssl.trustStoreType=PKCS12 -cp \"${DB_JDBC_NAME}/postgresql-42.7.13.jar:${DB_CONNECTION_JAR_PATH}/PostgresJDBCConnection.jar\" PostgresConnection -h $dbserver -p $dbport -db $dbname -u $dbuser -pwd ****** -sslmode verify-ca -ca $postgres_cafile -clientkey ${im_external_db_cert_folder}/clientkey.pk8 -clientcert $postgres_clientcertfile" && \
+        warning "Execute: $JAVA_CMD -Duser.language=$CP4BA_AUTO_LANGUAGE -Duser.country=$CP4BA_AUTO_REGION -Dcom.ibm.jsse2.overrideDefaultTLS=true -Djavax.net.ssl.trustStoreType=PKCS12 -cp \"${DB_JDBC_NAME}/postgresql-42.7.14.jar:${DB_CONNECTION_JAR_PATH}/PostgresJDBCConnection.jar\" PostgresConnection -h $dbserver -p $dbport -db $dbname -u $dbuser -pwd ****** -sslmode verify-ca -ca $postgres_cafile -clientkey ${im_external_db_cert_folder}/clientkey.pk8 -clientcert $postgres_clientcertfile" && \
         fail "Unable to connect to database \"$dbname\" on database server \"$dbserver\", please check the configuration again."
         [[ retVal_verify_db_tmp -eq 0 ]] && \
         success "Checked DB connection for \"$dbname\" on database server \"$dbserver\", PASSED!"
@@ -9415,7 +9453,7 @@ function validate_prerequisites(){
         rm -rf ${zen_external_db_cert_folder}/clientkey.pk8 2>&1 </dev/null
         openssl pkcs8 -topk8 -outform DER -in $postgres_clientkeyfile -out ${zen_external_db_cert_folder}/clientkey.pk8 -nocrypt 2>&1 </dev/null
 
-        output=$($JAVA_CMD -Duser.language=$CP4BA_AUTO_LANGUAGE -Duser.country=$CP4BA_AUTO_REGION -Dcom.ibm.jsse2.overrideDefaultTLS=true -Djavax.net.ssl.trustStoreType=PKCS12 -cp "${DB_JDBC_NAME}/postgresql-42.7.13.jar:${DB_CONNECTION_JAR_PATH}/PostgresJDBCConnection.jar" PostgresConnection -h $dbserver -p $dbport -db $dbname -u $dbuser -pwd $dbuserpwd -sslmode verify-ca -ca $postgres_cafile -clientkey ${zen_external_db_cert_folder}/clientkey.pk8 -clientcert $postgres_clientcertfile 2>&1)
+        output=$($JAVA_CMD -Duser.language=$CP4BA_AUTO_LANGUAGE -Duser.country=$CP4BA_AUTO_REGION -Dcom.ibm.jsse2.overrideDefaultTLS=true -Djavax.net.ssl.trustStoreType=PKCS12 -cp "${DB_JDBC_NAME}/postgresql-42.7.14.jar:${DB_CONNECTION_JAR_PATH}/PostgresJDBCConnection.jar" PostgresConnection -h $dbserver -p $dbport -db $dbname -u $dbuser -pwd $dbuserpwd -sslmode verify-ca -ca $postgres_cafile -clientkey ${zen_external_db_cert_folder}/clientkey.pk8 -clientcert $postgres_clientcertfile 2>&1)
         retVal_verify_db_tmp=$?
         connection_time=$(echo "$output" | awk -F 'Round Trip time: ' '{print $2}' | awk '{print $1}')
         if [[ ! -z $connection_time ]]; then
@@ -9423,7 +9461,7 @@ function validate_prerequisites(){
         fi
 
         [[ retVal_verify_db_tmp -ne 0 ]] && \
-        warning "Execute: $JAVA_CMD -Duser.language=$CP4BA_AUTO_LANGUAGE -Duser.country=$CP4BA_AUTO_REGION -Dcom.ibm.jsse2.overrideDefaultTLS=true -Djavax.net.ssl.trustStoreType=PKCS12 -cp \"${DB_JDBC_NAME}/postgresql-42.7.13.jar:${DB_CONNECTION_JAR_PATH}/PostgresJDBCConnection.jar\" PostgresConnection -h $dbserver -p $dbport -db $dbname -u $dbuser -pwd ****** -sslmode verify-ca -ca $postgres_cafile -clientkey ${zen_external_db_cert_folder}/clientkey.pk8 -clientcert $postgres_clientcertfile" && \
+        warning "Execute: $JAVA_CMD -Duser.language=$CP4BA_AUTO_LANGUAGE -Duser.country=$CP4BA_AUTO_REGION -Dcom.ibm.jsse2.overrideDefaultTLS=true -Djavax.net.ssl.trustStoreType=PKCS12 -cp \"${DB_JDBC_NAME}/postgresql-42.7.14.jar:${DB_CONNECTION_JAR_PATH}/PostgresJDBCConnection.jar\" PostgresConnection -h $dbserver -p $dbport -db $dbname -u $dbuser -pwd ****** -sslmode verify-ca -ca $postgres_cafile -clientkey ${zen_external_db_cert_folder}/clientkey.pk8 -clientcert $postgres_clientcertfile" && \
         fail "Unable to connect to database \"$dbname\" on database server \"$dbserver\", please check the configuration again."
         [[ retVal_verify_db_tmp -eq 0 ]] && \
         success "Checked DB connection for \"$dbname\" on database server \"$dbserver\", PASSED!"
@@ -9455,7 +9493,7 @@ function validate_prerequisites(){
         rm -rf ${bts_external_db_cert_folder}/clientkey.pk8 2>&1 </dev/null
         openssl pkcs8 -topk8 -outform DER -in $postgres_clientkeyfile -out ${bts_external_db_cert_folder}/clientkey.pk8 -nocrypt 2>&1 </dev/null
 
-        output=$($JAVA_CMD -Duser.language=$CP4BA_AUTO_LANGUAGE -Duser.country=$CP4BA_AUTO_REGION -Dcom.ibm.jsse2.overrideDefaultTLS=true -Djavax.net.ssl.trustStoreType=PKCS12 -cp "${DB_JDBC_NAME}/postgresql-42.7.13.jar:${DB_CONNECTION_JAR_PATH}/PostgresJDBCConnection.jar" PostgresConnection -h $dbserver -p $dbport -db $dbname -u $dbuser -pwd $dbuserpwd -sslmode verify-ca -ca $postgres_cafile -clientkey ${bts_external_db_cert_folder}/clientkey.pk8 -clientcert $postgres_clientcertfile 2>&1)
+        output=$($JAVA_CMD -Duser.language=$CP4BA_AUTO_LANGUAGE -Duser.country=$CP4BA_AUTO_REGION -Dcom.ibm.jsse2.overrideDefaultTLS=true -Djavax.net.ssl.trustStoreType=PKCS12 -cp "${DB_JDBC_NAME}/postgresql-42.7.14.jar:${DB_CONNECTION_JAR_PATH}/PostgresJDBCConnection.jar" PostgresConnection -h $dbserver -p $dbport -db $dbname -u $dbuser -pwd $dbuserpwd -sslmode verify-ca -ca $postgres_cafile -clientkey ${bts_external_db_cert_folder}/clientkey.pk8 -clientcert $postgres_clientcertfile 2>&1)
         retVal_verify_db_tmp=$?
         connection_time=$(echo "$output" | awk -F 'Round Trip time: ' '{print $2}' | awk '{print $1}')
         if [[ ! -z $connection_time ]]; then
@@ -9463,7 +9501,7 @@ function validate_prerequisites(){
         fi
 
         [[ retVal_verify_db_tmp -ne 0 ]] && \
-        warning "Execute: $JAVA_CMD -Duser.language=$CP4BA_AUTO_LANGUAGE -Duser.country=$CP4BA_AUTO_REGION -Dcom.ibm.jsse2.overrideDefaultTLS=true -Djavax.net.ssl.trustStoreType=PKCS12 -cp \"${DB_JDBC_NAME}/postgresql-42.7.13.jar:${DB_CONNECTION_JAR_PATH}/PostgresJDBCConnection.jar\" PostgresConnection -h $dbserver -p $dbport -db $dbname -u $dbuser -pwd ****** -sslmode verify-ca -ca $postgres_cafile -clientkey ${bts_external_db_cert_folder}/clientkey.pk8 -clientcert $postgres_clientcertfile" && \
+        warning "Execute: $JAVA_CMD -Duser.language=$CP4BA_AUTO_LANGUAGE -Duser.country=$CP4BA_AUTO_REGION -Dcom.ibm.jsse2.overrideDefaultTLS=true -Djavax.net.ssl.trustStoreType=PKCS12 -cp \"${DB_JDBC_NAME}/postgresql-42.7.14.jar:${DB_CONNECTION_JAR_PATH}/PostgresJDBCConnection.jar\" PostgresConnection -h $dbserver -p $dbport -db $dbname -u $dbuser -pwd ****** -sslmode verify-ca -ca $postgres_cafile -clientkey ${bts_external_db_cert_folder}/clientkey.pk8 -clientcert $postgres_clientcertfile" && \
         fail "Unable to connect to database \"$dbname\" on database server \"$dbserver\", please check the configuration again."
         [[ retVal_verify_db_tmp -eq 0 ]] && \
         success "Checked DB connection for \"$dbname\" on database server \"$dbserver\", PASSED!"

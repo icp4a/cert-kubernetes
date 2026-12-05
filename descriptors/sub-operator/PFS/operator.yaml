@@ -86,7 +86,7 @@ spec:
           args:
           - --leader-elect
           - --leader-election-id=ibm-pfs-operator
-          image: icr.io/cpopen/icp4a-pfs-operator@sha256:a8dc750f38fb79d6fe1359f9b18f1ca4f0d0056639ec75f8fadd0cb0467695fd
+          image: icr.io/cpopen/icp4a-pfs-operator@sha256:bc01132a008ad47eb35d3bb9c52e4cbb4b282321d6d9517d03dac85037d3c019
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false

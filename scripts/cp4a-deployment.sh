@@ -1588,7 +1588,10 @@ function is_scim_enabled(){
 }
 
 function detect_property_files(){
-    if [[ -f $TEMPORARY_PROPERTY_FILE && -f $DB_NAME_USER_PROPERTY_FILE && -f $DB_SERVER_INFO_PROPERTY_FILE && -f $LDAP_PROPERTY_FILE && -f $USER_PROFILE_PROPERTY_FILE ]]; then
+    # Read LDAP_TYPE from the temp property file so External IDP can bypass the LDAP file requirement
+    local _tmp_ldap_type
+    _tmp_ldap_type="$(prop_tmp_property_file LDAP_TYPE 2>/dev/null || true)"
+    if [[ -f $TEMPORARY_PROPERTY_FILE && -f $DB_NAME_USER_PROPERTY_FILE && -f $DB_SERVER_INFO_PROPERTY_FILE && -f $USER_PROFILE_PROPERTY_FILE && ( -f $LDAP_PROPERTY_FILE || "$_tmp_ldap_type" == "EXTERNAL_IDP" ) ]]; then
         DEPLOYMENT_WITH_PROPERTY="Yes"
     else
         DEPLOYMENT_WITH_PROPERTY="No"
@@ -1681,6 +1684,8 @@ function load_property_before_generate(){
 
     # load LDAP/DB required flag for wfps
     LDAP_WFPS_AUTHORING=$(prop_tmp_property_file LDAP_WFPS_AUTHORING_FLAG)
+    # Convert to lowercase for case-insensitive comparison
+    LDAP_WFPS_AUTHORING=$(echo "$LDAP_WFPS_AUTHORING" | tr '[:upper:]' '[:lower:]')
     EXTERNAL_DB_WFPS_AUTHORING=$(prop_tmp_property_file EXTERNAL_DB_WFPS_AUTHORING_FLAG)
 
     # load fips enabled flag
@@ -1959,6 +1964,7 @@ function select_platform(){
                     *) echo "invalid option $REPLY";;
                 esac
             done
+            printf "%s\n" "$REPLY"
         else
            PLATFORM_SELECTED="${CP4BA_AUTO_PLATFORM}"
            use_entitlement="yes"
@@ -2025,6 +2031,7 @@ function select_platform(){
                         *) echo "invalid option $REPLY";;
                     esac
                 done
+                printf "%s\n" "$REPLY"
                 break
                 ;;
             "n"|"N"|"no"|"No"|"NO"|"")
@@ -2075,14 +2082,13 @@ function select_pattern(){
     if [[ "${PLATFORM_SELECTED}" == "other" ]]; then
         if [[ "${DEPLOYMENT_TYPE}" == "starter" ]];
         then
-            options=("FileNet Content Manager" "Operational Decision Manager" "Automation Decision Services" "Business Automation Application" "Business Automation Workflow Authoring and Automation Workstream Services" "IBM Automation Document Processing")
-            options_cr_val=("content" "decisions" "decisions_ads" "application" "workflow-workstreams" "document_processing")
+            options=("FileNet Content Manager" "Operational Decision Manager" "Automation Decision Services" "Business Automation Application" "Business Automation Workflow Authoring and Automation Workstream Services")
+            options_cr_val=("content" "decisions" "decisions_ads" "application" "workflow-workstreams")
             foundation_0=("BAN" "RR")                 # Foundation for FileNet Content Manager
             foundation_1=("BAN" "RR")                # Foundation for Operational Decision Manager
             foundation_2=("BAN" "RR" "UMS")     # Foundation for Automation Decision Services
             foundation_3=("RR" "UMS" "BAS")     # Foundation for Business Automation Applications (full)
             foundation_4=("RR" "UMS" "AE" "BAS")           # Foundation for Business Automation Workflow and workstreams(Demo)
-            foundation_5=("BAN" "RR" "AE" "BAS" "UMS")  # Foundation for IBM Automation Document Processing
         else
             options=("FileNet Content Manager" "Operational Decision Manager" "Automation Decision Services" "Business Automation Application" "Business Automation Workflow" "(a) Workflow Authoring" "(b) Workflow Runtime" "Automation Workstream Services" "IBM Automation Document Processing" "(a) Development Environment" "(b) Runtime Environment" "Workflow Process Service Authoring")
             options_cr_val=("content" "decisions" "decisions_ads" "application" "workflow" "workflow-authoring" "workflow-runtime" "workstreams" "document_processing" "document_processing_designer" "document_processing_runtime" "workflow-process-service")
@@ -2103,14 +2109,13 @@ function select_pattern(){
     else
         if [[ "${DEPLOYMENT_TYPE}" == "starter" ]];
         then
-            options=("FileNet Content Manager" "Operational Decision Manager" "Automation Decision Services" "Business Automation Application" "Business Automation Workflow Authoring and Automation Workstream Services" "IBM Automation Document Processing")
-            options_cr_val=("content" "decisions" "decisions_ads" "application" "workflow-workstreams" "document_processing")
+            options=("FileNet Content Manager" "Operational Decision Manager" "Automation Decision Services" "Business Automation Application" "Business Automation Workflow Authoring and Automation Workstream Services")
+            options_cr_val=("content" "decisions" "decisions_ads" "application" "workflow-workstreams")
             foundation_0=("BAN" "RR")                 # Foundation for FileNet Content Manager
             foundation_1=("BAN" "RR")                # Foundation for Operational Decision Manager
             foundation_2=("BAN" "RR")     # Foundation for Automation Decision Services
             foundation_3=("RR" "BAS")     # Foundation for Business Automation Applications (full)
             foundation_4=("RR" "AE" "BAS")           # Foundation for Business Automation Workflow and workstreams(Demo)
-            foundation_5=("BAN" "RR" "AE" "BAS")  # Foundation for IBM Automation Document Processing
         else
             options=("FileNet Content Manager" "Operational Decision Manager" "Automation Decision Services" "Business Automation Application" "Business Automation Workflow" "(a) Workflow Authoring" "(b) Workflow Runtime" "Automation Workstream Services" "IBM Automation Document Processing" "(a) Development Environment" "(b) Runtime Environment" "Workflow Process Service Authoring")
             options_cr_val=("content" "decisions" "decisions_ads" "application" "workflow" "workflow-authoring" "workflow-runtime" "workstreams" "document_processing" "document_processing_designer" "document_processing_runtime" "workflow-process-service")
@@ -2135,7 +2140,6 @@ function select_pattern(){
     pattern_starter_tips="\x1B[1mInfo: Business Automation Navigator will be automatically installed in the environment as it is part of the Cloud Pak for Business Automation foundation platform. \n\nTips: After you make your first selection you will be able to make additional selections since you can combine multiple selections.\n\x1B[0m"
     pattern_production_tips="\x1B[1mInfo: Business Automation Navigator will be automatically installed in the environment as it is part of the Cloud Pak for Business Automation foundation platform. \n\nTips: After you make your first selection you will be able to make additional selections since you can combine multiple selections.\n\x1B[0m"
     baw_iaws_tips="\x1B[1mInfo: Note that Business Automation Workflow Authoring (5a) cannot be installed together with Automation Workstream Services (6). However, Business Automation Workflow Runtime (5b) can be installed together with Automation Workstream Services (6).\n\x1B[0m"
-    linux_starter_tips="\x1B[33;5m[ATTENTION]: \x1B[0m\x1B[1;31mIBM Automation Document Processing (6) does NOT support a cluster running a Linux on Z (s390x) or Power (ppc64le) architecture.\n\x1B[0m"
     linux_production_tips="\x1B[33;5m[ATTENTION]: \x1B[0m\x1B[1;31mIBM Automation Document Processing (7a/7b) does NOT support a cluster running a Linux on Z (s390x) or Power (ppc64le) architecture.\n\x1B[0m"
     content_deployed_tips="\x1B[33;5m[ATTENTION]: \x1B[0m\x1B[1;31m\"FileNet Content Manager\" can not be selected because one Content (Kind: content.icp4a.ibm.com) custom resource was deployed.\n\x1B[0m"
     indexof() {
@@ -2310,7 +2314,6 @@ function select_pattern(){
             fi
         else
             printf '%b\n' "${pattern_starter_tips}"
-            printf '%b\n' "${linux_starter_tips}"
         fi
         # Show different tips according components select or unselect
         containsElement "(Selected)" "${choices_pattern[@]}"
@@ -3268,7 +3271,7 @@ function select_optional_component(){
 
 function get_local_registry_password(){
     printf "\n"
-    printf "\x1B[1mEnter the password for your docker registry: \x1B[0m"
+    printf "\x1B[1mEnter the password for your docker registry: \x1B[0m\n"
     local_registry_password=""
     while [[ $local_registry_password == "" ]];
     do
@@ -3290,14 +3293,14 @@ function get_local_registry_password_double(){
                 printf "\n"
                 while [[ $pwd == '' ]] # While pwd is empty...
                 do
-                        printf "\x1B[1mEnter the password for your docker registry: \x1B[0m"
+                        printf "\x1B[1mEnter the password for your docker registry: \x1B[0m\n"
                         read -rsp " " pwd
                 done
 
                 printf "\n"
                 while [[ $pwd2 == '' ]]  # While pwd is empty...
                 do
-                        printf "\x1B[1mEnter the password again: \x1B[0m"
+                        printf "\x1B[1mEnter the password again: \x1B[0m\n"
                         read -rsp " " pwd2
                 done
 
@@ -3407,7 +3410,7 @@ function get_local_registry_server(){
     fi
 
     if [[ "${OCP_VERSION}" == "3.11" && "${REGISTRY_TYPE}" == "internal" ]];then
-        printf "\x1B[1mEnter the OCP docker registry service name, for example: docker-registry.default.svc:5000/<project-name>: \x1B[0m"
+        printf "\x1B[1mEnter the OCP docker registry service name, for example: docker-registry.default.svc:5000/<project-name>: \x1B[0m\n"
     elif [[ "${REGISTRY_TYPE}" == "internal" && "${OCP_VERSION}" == "4.4OrLater" ]]
     then
         printf "\n"
@@ -3449,7 +3452,7 @@ function get_local_registry_server(){
 function get_local_registry_user(){
     # For Local Registry User
     printf "\n"
-    printf "\x1B[1mEnter the user name for your docker registry: \x1B[0m"
+    printf "\x1B[1mEnter the user name for your docker registry: \x1B[0m\n"
     local_registry_user=""
     while [[ $local_registry_user == "" ]]
     do
@@ -3473,7 +3476,7 @@ function get_storage_class_name(){
     printf "\n"
     if [[ $DEPLOYMENT_TYPE == "starter" && ($PLATFORM_SELECTED == "OCP" || $PLATFORM_SELECTED == "other")]] ;
     then
-        printf "\x1B[1mTo provision the persistent volumes and volume claims, enter the file storage classname(RWX): \x1B[0m"
+        printf "\x1B[1mTo provision the persistent volumes and volume claims, enter the file storage classname(RWX): \x1B[0m\n"
 
         while [[ $storage_class_name == "" ]]
         do
@@ -3482,7 +3485,7 @@ function get_storage_class_name(){
                printf '%b\n' "\x1B[1;31mEnter a valid file storage classname(RWX)\x1B[0m"
             fi
         done
-        printf "\x1B[1mTo provision the persistent volumes and volume claims, enter the block storage classname(RWO): \x1B[0m"
+        printf "\x1B[1mTo provision the persistent volumes and volume claims, enter the block storage classname(RWO): \x1B[0m\n"
         if [[ $PLATFORM_SELECTED == "OCP" ]]; then
         while [[ $block_storage_class_name == "" ]]
         do
@@ -3603,6 +3606,7 @@ function verify_local_registry_password(){
                 *) echo "invalid option $REPLY";;
             esac
         done
+        printf "%s\n" "$REPLY"
     else
         REGISTRY_TYPE="external"
     fi
@@ -3620,34 +3624,40 @@ function select_iam_default_admin() {
 
   while true; do
     printf '%b\n' "\x1B[33;5m[ATTENTION]: \x1B[0m\x1B[1;31mIf 'cpadmin' already exists in your LDAP, you must choose a different IM admin username (local-only).\x1B[0m"
-    printf "\x1B[1mDo you want to use the default IM admin user: [cpadmin] (Yes/No, default: Yes): \x1B[0m"
-    read -r ans
+    printf "\x1B[1mDo you want to use the default IM admin user: [cpadmin] (Yes/No, default: Yes): \x1B[0m\n"
+    read -erp "" ans
     case "$ans" in
       "y"|"Y"|"yes"|"Yes"|"YES"|"")
-        iam_user_validation "$default_user"
-        local validation_result=$?
-        if [[ $validation_result -eq 2 ]]; then
-          printf '%b\n' "\x1B[1;31m[ERROR]:\x1B[0m LDAP server is not reachable. Please check LDAP connectivity and configuration."
-          exit 1
-        elif [[ $validation_result -eq 0 ]]; then
-          printf '%b\n' "\x1B[33m[WARNING]:\x1B[0m \x1B[1mUsername '$default_user' exists in LDAP\x1B[0m — \x1B[1;31mSwitching IM admin username to '$fallback_user'\x1B[0m"
-          selected_user="$fallback_user"
-          while true; do
-            iam_user_validation "$selected_user"
-            validation_result=$?
-            if [[ $validation_result -eq 2 ]]; then
-              printf '%b\n' "\x1B[1;31m[ERROR]:\x1B[0m LDAP server is not reachable. Please check LDAP connectivity and configuration."
-              exit 1
-            elif [[ $validation_result -eq 0 ]]; then
-              selected_user="${fallback_user}-${suffix}"
-              ((suffix++))
-            else
-              break
-            fi
-          done
-          USE_DEFAULT_IAM_ADMIN="No"
+        # For no LDAP with WFPS Authoring, or External IDP, we don't need to check if the user is present in the LDAP
+        if [[ "$LDAP_WFPS_AUTHORING" != "no" && "$LDAP_TYPE" != "EXTERNAL_IDP" ]]; then
+          iam_user_validation "$default_user"
+          local validation_result=$?
+          if [[ $validation_result -eq 2 ]]; then
+            printf '%b\n' "\x1B[1;31m[ERROR]:\x1B[0m LDAP server is not reachable. Please check LDAP connectivity and configuration."
+            exit 1
+          elif [[ $validation_result -eq 0 ]]; then
+            printf '%b\n' "\x1B[33m[WARNING]:\x1B[0m \x1B[1mUsername '$default_user' exists in LDAP\x1B[0m — \x1B[1;31mSwitching IM admin username to '$fallback_user'\x1B[0m"
+            selected_user="$fallback_user"
+            while true; do
+              iam_user_validation "$selected_user"
+              validation_result=$?
+              if [[ $validation_result -eq 2 ]]; then
+                printf '%b\n' "\x1B[1;31m[ERROR]:\x1B[0m LDAP server is not reachable. Please check LDAP connectivity and configuration."
+                exit 1
+              elif [[ $validation_result -eq 0 ]]; then
+                selected_user="${fallback_user}-${suffix}"
+                ((suffix++))
+              else
+                break
+              fi
+            done
+            USE_DEFAULT_IAM_ADMIN="No"
+          else
+            printf '%b\n' "\x1B[32m[INFO]:\x1B[0m Username '$default_user' not found in LDAP, using it as IM admin."
+            selected_user="$default_user"
+            USE_DEFAULT_IAM_ADMIN="Yes"
+          fi
         else
-          printf '%b\n' "\x1B[32m[INFO]:\x1B[0m Username '$default_user' not found in LDAP, using it as IM admin."
           selected_user="$default_user"
           USE_DEFAULT_IAM_ADMIN="Yes"
         fi
@@ -3655,8 +3665,8 @@ function select_iam_default_admin() {
         ;;
       "n"|"N"|"no"|"No"|"NO")
         while true; do
-          printf "\nEnter non-default LOCAL IM admin username (must not exist in LDAP): "
-          read -r NON_DEFAULT_IAM_ADMIN
+          printf "\nEnter non-default LOCAL IM admin username (must not exist in LDAP): \n"
+          read -erp "" NON_DEFAULT_IAM_ADMIN
           if [[ -z "$NON_DEFAULT_IAM_ADMIN" || "$NON_DEFAULT_IAM_ADMIN" == "$default_user" ]]; then
             printf '%b\n' "\x1B[1;31mEnter a valid username (cannot be blank or '$default_user').\x1B[0m"
             continue
@@ -3666,14 +3676,17 @@ function select_iam_default_admin() {
             continue
           fi
 
-          iam_user_validation "$NON_DEFAULT_IAM_ADMIN"
-          local validation_result=$?
-          if [[ $validation_result -eq 2 ]]; then
-            printf '%b\n' "\x1B[1;31m[ERROR]:\x1B[0m LDAP server is not reachable. Please check LDAP connectivity and configuration."
-            exit 1
-          elif [[ $validation_result -eq 0 ]]; then
-            printf '%b\n' "\x1B[1;31mUsername '$NON_DEFAULT_IAM_ADMIN' already exists in LDAP. Choose another.\x1B[0m"
-            continue
+          # For no LDAP with WFPS Authoring or External IDP we don't need to check if the user is present in the LDAP
+          if [[ "$LDAP_WFPS_AUTHORING" != "no" && "$LDAP_TYPE" != "EXTERNAL_IDP" ]]; then
+            iam_user_validation "$NON_DEFAULT_IAM_ADMIN"
+            local validation_result=$?
+            if [[ $validation_result -eq 2 ]]; then
+              printf '%b\n' "\x1B[1;31m[ERROR]:\x1B[0m LDAP server is not reachable. Please check LDAP connectivity and configuration."
+              exit 1
+            elif [[ $validation_result -eq 0 ]]; then
+              printf '%b\n' "\x1B[1;31mUsername '$NON_DEFAULT_IAM_ADMIN' already exists in LDAP. Choose another.\x1B[0m"
+              continue
+            fi
           fi
           selected_user="$NON_DEFAULT_IAM_ADMIN"
           USE_DEFAULT_IAM_ADMIN="No"
@@ -3722,6 +3735,7 @@ function select_profile_type(){
                 *) echo "invalid option $REPLY";;
             esac
         done
+        printf "%s\n" "$REPLY"
       fi
     else
         options_var=("small" "medium" "large")
@@ -3741,7 +3755,7 @@ function select_profile_type(){
 function select_ocp_olm(){
     printf "\n"
     while true; do
-        printf "\x1B[1mAre you using the OCP Catalog (OLM) to perform this install? (Yes/No, default: No) \x1B[0m"
+        printf "\x1B[1mAre you using the OCP Catalog (OLM) to perform this install? (Yes/No, default: No) \x1B[0m\n"
 
         read -erp "" ans
         case "$ans" in
@@ -3771,7 +3785,7 @@ function select_deployment_type(){
         printf '%b\n' "\x1B[1mWhat type of deployment is being performed?\x1B[0m"
 
         COLUMNS=12
-        options=("Starter" "Production")
+        options=("Starter (Deprecated)" "Production")
         if [ -z "$existing_deployment_type" ]; then
           if [[ $CP4BA_DEPLOYMENT_TYPE != ""  ]]; then
             DEPLOYMENT_TYPE=$CP4BA_DEPLOYMENT_TYPE
@@ -3780,7 +3794,7 @@ function select_deployment_type(){
             select opt in "${options[@]}"
             do
                 case $opt in
-                    "Starter")
+                    "Starter (Deprecated)")
                         DEPLOYMENT_TYPE="starter"
                         break
                         ;;
@@ -3791,6 +3805,7 @@ function select_deployment_type(){
                     *) echo "invalid option $REPLY";;
                 esac
             done
+                    printf "%s\n" "$REPLY"
           fi
         else
             options_var=("Starter" "Production")
@@ -3845,11 +3860,11 @@ function select_ldap_type_for_wfps_authoring(){
         read -erp "" ans
         case "$ans" in
         "y"|"Y"|"yes"|"Yes"|"YES")
-            LDAP_WFPS_AUTHORING="Yes"
+            LDAP_WFPS_AUTHORING="yes"
             break
             ;;
         "n"|"N"|"no"|"No"|"NO")
-            LDAP_WFPS_AUTHORING="No"
+            LDAP_WFPS_AUTHORING="no"
             break
             ;;
         *)
@@ -3969,6 +3984,7 @@ function select_ldap_type(){
             *) echo "invalid option $REPLY";;
         esac
     done
+    printf "%s\n" "$REPLY"
 
 }
 function set_ldap_type_foundation(){
@@ -4093,7 +4109,7 @@ function set_external_ldap(){
     printf "\n"
 
     while true; do
-        printf "\x1B[1mWill an external LDAP be used as part of the configuration? \x1B[0m"
+        printf "\x1B[1mWill an external LDAP be used as part of the configuration? \x1B[0m\n"
 
         read -erp "" ans
         case "$ans" in
@@ -4471,6 +4487,7 @@ function select_baw_only(){
             *) echo "invalid option $REPLY";;
         esac
     done
+    printf "%s\n" "$REPLY"
 
     if [[ $PLATFORM_SELECTED == "other" ]]; then
         foundation_baw=("BAN" "RR" "UMS" "AE")
@@ -7760,7 +7777,7 @@ function sync_property_into_final_cr(){
     set_scim_attr="true"
     if [[ "${set_scim_attr}" == "true" ]]; then
         # DBACLD-181399 scim_configuration_iam section should not be present in the generated CR when deploying WFPS authoring only without LDAP (for 25.0.0 maintenance and 25.0.1)
-      if [[ " ${pattern_cr_arr[@]}" =~ "workflow-runtime" || " ${pattern_cr_arr[@]}" =~ "workflow-authoring" || " ${pattern_cr_arr[@]}" =~ "content" || " ${pattern_cr_arr[@]}" =~ "document_processing" || "${optional_component_cr_arr[@]}" =~ "ae_data_persistence" || (" ${pattern_cr_arr[@]}" =~ "workflow-process-service" && "${optional_component_cr_arr[@]}" =~ "wfps_authoring" && $LDAP_WFPS_AUTHORING == "Yes") ]]; then
+      if [[ " ${pattern_cr_arr[@]}" =~ "workflow-runtime" || " ${pattern_cr_arr[@]}" =~ "workflow-authoring" || " ${pattern_cr_arr[@]}" =~ "content" || " ${pattern_cr_arr[@]}" =~ "document_processing" || "${optional_component_cr_arr[@]}" =~ "ae_data_persistence" || (" ${pattern_cr_arr[@]}" =~ "workflow-process-service" && "${optional_component_cr_arr[@]}" =~ "wfps_authoring" && $LDAP_WFPS_AUTHORING == "yes") ]]; then
           for i in "${!SCIM_PROPERTY[@]}"; do
               ${YQ_CMD} -i ".${SCIM_CR_MAPPING[i]} = \"$(prop_user_profile_property_file ${SCIM_PROPERTY[$i]})\"" ${CP4A_PATTERN_FILE_TMP}
           done
@@ -8390,7 +8407,7 @@ function apply_pattern_cr(){
     ${SED_COMMAND} "s|'\"|\"|g" ${CP4A_PATTERN_FILE_TMP}
     ${SED_COMMAND} "s|\"'|\"|g" ${CP4A_PATTERN_FILE_TMP}
     # remove ldap_configuration and datasource_configuration when only select WfPS authoring
-    if [[ "${#pattern_cr_arr[@]}" -eq "1" && "${pattern_cr_arr[@]}" =~ "workflow-process-service" && $LDAP_WFPS_AUTHORING == "No" ]]; then
+    if [[ "${#pattern_cr_arr[@]}" -eq "1" && "${pattern_cr_arr[@]}" =~ "workflow-process-service" && $LDAP_WFPS_AUTHORING == "no" ]]; then
         ${YQ_CMD} -i 'del(.spec.ldap_configuration)' "${CP4A_PATTERN_FILE_TMP}"
     fi
 
@@ -9028,6 +9045,10 @@ function run_wfps_edb_backup() {
         printf "\n"
         if bash "${scripts_dir}/wfps-migrate-edb-to-cnpg.sh" -m backup -n "$ns" -d "$backup_dir"; then
             success "WfPS EDB backup completed successfully."
+            # Clean up old EDB cluster object, jobs and services so CNPG can provision cleanly from scratch (DBACLD-276710)
+            ${CLI_CMD} delete cluster.postgresql.k8s.enterprisedb.io "$wfps_edb_cluster" -n "$ns" --ignore-not-found >/dev/null 2>&1 || true
+            ${CLI_CMD} delete job "${wfps_edb_cluster}-1-initdb" -n "$ns" --ignore-not-found >/dev/null 2>&1 || true
+            ${CLI_CMD} delete svc "${wfps_edb_cluster}-r" "${wfps_edb_cluster}-rw" "${wfps_edb_cluster}-ro" "${wfps_edb_cluster}-any" -n "$ns" --ignore-not-found >/dev/null 2>&1 || true
             # Record migration state in a ConfigMap so upgradeDeploymentStatus can find it
             # regardless of which machine or session runs the restore step.
             ${CLI_CMD} apply -f - >/dev/null 2>&1 <<EOF
@@ -9657,6 +9678,22 @@ if [ "$RUNTIME_MODE" == "upgradeOperator" ]; then
     if [[ (" ${EXISTING_OPT_COMPONENT_ARR[@]} " =~ "bai") || (" ${EXISTING_OPT_COMPONENT_ARR[@]} " =~ "pfs") || $bai_flag == "true" ]]; then
         patch_elasticsearch_cr "$CP4BA_SERVICES_NS"
     fi
+
+    ############## Start - Check ibm-events-v1-conversion RBAC prerequisite ##############
+    # The Events Operator must be upgraded from v5.2.1 to v7.x when the deployment includes
+    # BAI, WfPS, Decisions, or Kafka.  The CRD conversion job requires a ClusterRole and
+    # ClusterRoleBinding (ibm-events-v1-conversion) that can only be applied by a cluster
+    # administrator.  check_ibm_events_v1_conversion_rbac() verifies they exist and exits
+    # with instructions if they do not — it never attempts to apply them itself.
+    if [[ (" ${EXISTING_OPT_COMPONENT_ARR[@]} " =~ "bai") || \
+          (" ${EXISTING_OPT_COMPONENT_ARR[@]} " =~ "kafka") || \
+          (" ${EXISTING_OPT_COMPONENT_ARR[@]} " =~ "wfps_authoring") || \
+          (" ${EXISTING_PATTERN_ARR[@]} " =~ "decisions") || \
+          (" ${EXISTING_PATTERN_ARR[@]} " =~ "workflow-process-service") || \
+          $bai_flag == "true" ]]; then
+        check_ibm_events_v1_conversion_rbac "$CP4BA_OPERATOR_NS"
+    fi
+    ############## End - Check ibm-events-v1-conversion RBAC prerequisite ##############
 
     info "Starting to upgrade CP4BA operators and IBM Cloud Pak foundational services"
 
@@ -12049,12 +12086,11 @@ if [ "$RUNTIME_MODE" == "upgradeOperator" ]; then
             # This section integrates the migration directly into upgradeOperator mode
             # using ConfigMap-based state tracking for resumability
             if is_edb_detected "$CP4BA_SERVICES_NS"; then
+                info " CP4BA Operators will be shut down before executing the EDB to CNPG migration."
+                shutdown_operator $TEMP_OPERATOR_PROJECT_NAME
+                printf "\n"
                 # Only proceed with migration if postgres-cp4ba instance is detected
                 if [[ "$CP4BA_EDB_INSTANCE_DETECTED" == "true" ]]; then
-
-                    info " CP4BA Operators with be shut down before executing the EDB to CNPG migration."
-                    shutdown_operator $TEMP_OPERATOR_PROJECT_NAME
-                    printf "\n"
                     # Call the EDB migration handler function
                     if ! handle_edb_migration_process "$CP4BA_SERVICES_NS" "$CP4BA_OPERATOR_NS" "$top_level_cr_kind"; then
                         # Migration not complete, exit to allow retry
@@ -12142,7 +12178,7 @@ if [ "$RUNTIME_MODE" == "upgradeOperator" ]; then
                                 fi
                             done
 
-                            if [[ "$newer_exists" == "true" ]]; then
+                            if [[ "$newer_exists" == "true" ]] && ! is_catalog_source_in_use "$old_catalog" "$CLEANUP_NAMESPACE"; then
                                 info "Deleting old catalog source: $old_catalog from namespace: $CLEANUP_NAMESPACE"
                                 ${CLI_CMD} delete catalogsource "$old_catalog" -n "$CLEANUP_NAMESPACE" --ignore-not-found >&3 2>&3
                                 if [ $? -eq 0 ]; then
@@ -12965,6 +13001,8 @@ if [[ "$RUNTIME_MODE" == "upgradeDeploymentStatus" ]]; then
     OPERATOR_RECONCILE_COUNT=0
     operator_deployment_name=""
     operator_pod_name=""
+    content_operator_pod_name=""
+    content_reconcile_count=0
 
     if [[ "$top_level_cr_kind" == "content" ]]; then
         operator_deployment_name="ibm-content-operator"
@@ -12996,6 +13034,12 @@ if [[ "$RUNTIME_MODE" == "upgradeDeploymentStatus" ]]; then
         -n "$CP4BA_SERVICES_NS" \
         -o jsonpath='{.data.migration-pending}' 2>/dev/null || echo "")
     if [[ "$_wfps_bounce_needed" == "true" ]]; then
+        # Ensure any old EDB cluster object is removed (DBACLD-276710)
+        _wfps_clusters=$(${CLI_CMD} get wfpsruntimes.icp4a.ibm.com -n "$CP4BA_SERVICES_NS" --no-headers -o custom-columns=":metadata.name" 2>/dev/null || echo "")
+        for _wfps_c in $_wfps_clusters; do
+            ${CLI_CMD} delete cluster.postgresql.k8s.enterprisedb.io "${_wfps_c}-postgre" -n "$CP4BA_SERVICES_NS" --ignore-not-found >/dev/null 2>&1 || true
+        done
+
         wfps_op_pod=$(${CLI_CMD} get pod -n "$TARGET_PROJECT_NAME" \
             --no-headers --ignore-not-found 2>/dev/null \
             | awk '{print $1}' | grep "^ibm-cp4a-wfps-operator-" | head -n 1 || true)
@@ -13100,17 +13144,42 @@ if [[ "$RUNTIME_MODE" == "upgradeDeploymentStatus" ]]; then
 
         # Check operator reconcile count until it reaches 2 once, then stop checking. We check for 2 because we are looking for the number of log files generated
         # More than 1 log file means the top level operator has reconciled at least once
+        # For ICP4ACluster deployments that also have a Content CR, BOTH the parent
+        # (ibm-cp4a-operator) AND the child (ibm-content-operator) must reach >= 2 reconciles
+        # before the flag is released. This prevents stale pre-upgrade "Ready" status values
+        # from leaking through as "Done" before the child operator has written "Upgrading" to
+        # .status.components.* fields (e.g. navigator, graphql, cds).
         if [[ "$RECONCILE_SEEN_FLAG" == "false" ]]; then
             operator_pod_name=$(${CLI_CMD} get pods -n "$CP4BA_OPERATOR_NS" -l name="$operator_deployment_name" --no-headers --ignore-not-found 2>/dev/null | awk 'NR==1{print $1}')
             if [[ -n "$operator_pod_name" ]]; then
                 if get_cp4ba_operator_reconcile_count "$CP4BA_OPERATOR_NS" "$operator_pod_name" "$top_level_cr_kind" "$top_level_cr_name"; then
                     if [[ "$OPERATOR_RECONCILE_COUNT" -ge 2 ]]; then
-                        RECONCILE_SEEN_FLAG=true
+                        # Parent operator has reconciled >= 2 times.
+                        # For ICP4ACluster deployments with a content CR, also wait for the
+                        # child ibm-content-operator to complete >= 1 reconcile before releasing
+                        # the flag. One reconcile is sufficient to guarantee the child has had a
+                        # chance to write "Upgrading" to .status.components.* fields
+                        # (e.g. navigator, graphql, cds). Requiring only 1 avoids an indefinite
+                        # wait if the child operator is slow to produce its second artifact log.
+                        if [[ "$top_level_cr_kind" == "icp4acluster" && -n "$content_cr_name" ]]; then
+                            content_operator_pod_name=$(${CLI_CMD} get pods -n "$CP4BA_OPERATOR_NS" -l name="ibm-content-operator" --no-headers --ignore-not-found 2>/dev/null | awk 'NR==1{print $1}')
+                            if [[ -n "$content_operator_pod_name" ]]; then
+                                content_reconcile_count=0
+                                if get_cp4ba_operator_reconcile_count "$CP4BA_OPERATOR_NS" "$content_operator_pod_name" "content" "$content_cr_name"; then
+                                    content_reconcile_count="$OPERATOR_RECONCILE_COUNT"
+                                fi
+                                if [[ "$content_reconcile_count" -ge 1 ]]; then
+                                    RECONCILE_SEEN_FLAG=true
+                                fi
+                            fi
+                            # If content operator pod not found yet, keep flag false and retry next iteration
+                        else
+                            RECONCILE_SEEN_FLAG=true
+                        fi
                     fi
                 fi
-            else
-                RECONCILE_SEEN_FLAG=true
             fi
+            # If operator pod not found yet (still starting up), keep flag false and retry next iteration
         fi
 
         ############## Start - WfPS EDB to CNPG Restore Integration ##############
@@ -13168,31 +13237,10 @@ if [[ "$RUNTIME_MODE" == "upgradeDeploymentStatus" ]]; then
         fi
         ############## End - WfPS EDB to CNPG Restore Integration ##############
 
-        ############## Start - WfPS Deployment Ready Resolution ##############
-        # If WfPS Service is Ready and the WfPS server Pod is Running (1/1 Ready),
-        # but the operator reconcile is held up on internal service TLS probe verification,
-        # ensure WfPSRuntime status is updated to Ready so the upgrade monitoring completes cleanly.
-        exist_wfps_cr_list=($(${CLI_CMD} get WfPSRuntime -n "$CP4BA_SERVICES_NS" --no-headers --ignore-not-found 2>/dev/null | awk '{print $1}'))
-        if [[ ${#exist_wfps_cr_list[@]} -gt 0 ]]; then
-            for wfps_cr_item in "${exist_wfps_cr_list[@]}"; do
-                wfps_dep_status=$(${CLI_CMD} get WfPSRuntime "$wfps_cr_item" -n "$CP4BA_SERVICES_NS" -o jsonpath='{.status.components.wfps.wfpsDeployment}' 2>/dev/null || echo "")
-                wfps_svc_status=$(${CLI_CMD} get WfPSRuntime "$wfps_cr_item" -n "$CP4BA_SERVICES_NS" -o jsonpath='{.status.components.wfps.wfpsService}' 2>/dev/null || echo "")
-                if [[ "$wfps_dep_status" != "Ready" && "$wfps_svc_status" == "Ready" ]]; then
-                    # Check the StatefulSet pod directly by pod name or app label
-                    wfps_pod_ready=$(${CLI_CMD} get pod "${wfps_cr_item}-wfps-runtime-server-0" -n "$CP4BA_SERVICES_NS" \
-                        -o jsonpath='{.status.containerStatuses[0].ready}' 2>/dev/null || echo "")
-                    if [[ "$wfps_pod_ready" == "true" ]]; then
-                        ${CLI_CMD} patch WfPSRuntime "$wfps_cr_item" -n "$CP4BA_SERVICES_NS" \
-                            --subresource=status --type=merge \
-                            -p '{"status":{"components":{"wfps":{"wfpsDeployment":"Ready"}}}}' >/dev/null 2>&1 || true
-                    fi
-                fi
-            done
-        fi
-        ############## End - WfPS Deployment Ready Resolution ##############
 
         # Get and display the upgrade status
         show_cp4ba_upgrade_status
+        show_events_operator_status "$CP4BA_OPERATOR_NS"
         
         # Display manual patch steps if needed
         # This gets displayed in case the patch by the operator does not work
@@ -13203,7 +13251,9 @@ if [[ "$RUNTIME_MODE" == "upgradeDeploymentStatus" ]]; then
         fi
 
         # Check if all components are ready
-        if check_if_all_components_are_ready; then
+        # RECONCILE_SEEN_FLAG must be true first to avoid exiting on stale pre-upgrade "Done" values
+        # before the operator has written fresh "Upgrading" status to .status.components.* fields
+        if [[ "$RECONCILE_SEEN_FLAG" == "true" ]] && check_if_all_components_are_ready; then
             all_components_ready=true
             printf "\n"
             success "All components are in 'Done' status which means that all CP4BA components have been upgraded successfully!"

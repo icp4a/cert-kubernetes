@@ -62,7 +62,7 @@ spec:
                 - ppc64le
       initContainers:
         - name: folder-prepare-container
-          image: icr.io/cpopen/icp4a-content-operator@sha256:d841fd1163575f34205cd9a2cf7c228e49b0b8ddccbe237a4a967531ba597378
+          image: icr.io/cpopen/icp4a-content-operator@sha256:8b1d04734cf397a29d283a6abdbbfd2fed2628771263d21df8843e4f393ab75d
           imagePullPolicy: IfNotPresent
           securityContext:
             readOnlyRootFilesystem: true
@@ -110,7 +110,7 @@ spec:
           value: smart
         - name: dba_license
           value: accept
-        image: icr.io/cpopen/icp4a-content-operator@sha256:d841fd1163575f34205cd9a2cf7c228e49b0b8ddccbe237a4a967531ba597378
+        image: icr.io/cpopen/icp4a-content-operator@sha256:8b1d04734cf397a29d283a6abdbbfd2fed2628771263d21df8843e4f393ab75d
         imagePullPolicy: IfNotPresent
         name: operator
         resources:
