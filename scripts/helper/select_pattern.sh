@@ -38,14 +38,13 @@ function select_pattern(){
     if [[ "${PLATFORM_SELECTED}" == "other" ]]; then
         if [[ "${DEPLOYMENT_TYPE}" == "starter" ]];
         then
-            options=("FileNet Content Manager" "Operational Decision Manager" "Automation Decision Services" "Business Automation Application" "Business Automation Workflow Authoring and Automation Workstream Services" "IBM Automation Document Processing")
-            options_cr_val=("content" "decisions" "decisions_ads" "application" "workflow-workstreams" "document_processing")
+            options=("FileNet Content Manager" "Operational Decision Manager" "Automation Decision Services" "Business Automation Application" "Business Automation Workflow Authoring and Automation Workstream Services")
+            options_cr_val=("content" "decisions" "decisions_ads" "application" "workflow-workstreams")
             foundation_0=("BAN" "RR")                 # Foundation for FileNet Content Manager
             foundation_1=("BAN" "RR")                # Foundation for Operational Decision Manager
             foundation_2=("BAN" "RR" "UMS")     # Foundation for Automation Decision Services
             foundation_3=("RR" "UMS" "BAS")     # Foundation for Business Automation Applications (full)
             foundation_4=("RR" "UMS" "AE" "BAS")           # Foundation for Business Automation Workflow and workstreams(Demo)
-            foundation_5=("BAN" "RR" "AE" "BAS" "UMS")  # Foundation for IBM Automation Document Processing
         else
             options=("FileNet Content Manager" "Operational Decision Manager" "Automation Decision Services" "Business Automation Application" "Business Automation Workflow" "(a) Workflow Authoring" "(b) Workflow Runtime" "Automation Workstream Services" "IBM Automation Document Processing" "(a) Development Environment" "(b) Runtime Environment")
             options_cr_val=("content" "decisions" "decisions_ads" "application" "workflow" "workflow-authoring" "workflow-runtime" "workstreams" "document_processing" "document_processing_designer" "document_processing_runtime")
@@ -65,14 +64,13 @@ function select_pattern(){
     else
         if [[ "${DEPLOYMENT_TYPE}" == "starter" ]];
         then
-            options=("FileNet Content Manager" "Operational Decision Manager" "Automation Decision Services" "Business Automation Application" "Business Automation Workflow Authoring and Automation Workstream Services" "IBM Automation Document Processing")
-            options_cr_val=("content" "decisions" "decisions_ads" "application" "workflow-workstreams" "document_processing")
+            options=("FileNet Content Manager" "Operational Decision Manager" "Automation Decision Services" "Business Automation Application" "Business Automation Workflow Authoring and Automation Workstream Services")
+            options_cr_val=("content" "decisions" "decisions_ads" "application" "workflow-workstreams")
             foundation_0=("BAN" "RR")                 # Foundation for FileNet Content Manager
             foundation_1=("BAN" "RR")                # Foundation for Operational Decision Manager
             foundation_2=("BAN" "RR")     # Foundation for Automation Decision Services
             foundation_3=("RR" "BAS")     # Foundation for Business Automation Applications (full)
             foundation_4=("RR" "AE" "BAS")           # Foundation for Business Automation Workflow and workstreams(Demo)
-            foundation_5=("BAN" "RR" "AE" "BAS")  # Foundation for IBM Automation Document Processing
         else
             options=("FileNet Content Manager" "Operational Decision Manager" "Automation Decision Services" "Business Automation Application" "Business Automation Workflow" "(a) Workflow Authoring" "(b) Workflow Runtime" "Automation Workstream Services" "IBM Automation Document Processing" "(a) Development Environment" "(b) Runtime Environment")
             options_cr_val=("content" "decisions" "decisions_ads" "application" "workflow" "workflow-authoring" "workflow-runtime" "workstreams" "document_processing" "document_processing_designer" "document_processing_runtime")
@@ -96,7 +94,6 @@ function select_pattern(){
     pattern_starter_tips="\x1B[1mInfo: Except pattern (4/5), Business Automation Navigator will be automatically installed in the environment as it is part of the Cloud Pak for Business Automation foundation platform. \n\nTips:  After you make your first selection you will be able to make additional selections since you can combine multiple selections.\n\x1B[0m"
     pattern_custom_tips="\x1B[1mInfo: Business Automation Navigator will be automatically installed in the environment as it is part of the Cloud Pak for Business Automation foundation platform. \n\nTips:  After you make your first selection you will be able to make additional selections since you can combine multiple selections.\n\x1B[0m"
     baw_iaws_tips="\x1B[1mInfo: Note that Business Automation Workflow Authoring (5a) cannot be installed together with Automation Workstream Services (6). However, Business Automation Workflow Runtime (5b) can be installed together with Automation Workstream Services (6).\n\x1B[0m"
-    linux_starter_tips="\x1B[33;5mATTENTION: \x1B[0m\x1B[1;31mIBM Automation Document Processing (6) does NOT support a cluster running a Linux on Z (s390x)/Power architecture.\n\x1B[0m"
     linux_custom_tips="\x1B[33;5mATTENTION: \x1B[0m\x1B[1;31mIBM Automation Document Processing (7a/7b) does NOT support a cluster running a Linux on Z (s390x)/Power architecture.\n\x1B[0m"    
     indexof() {
         i=-1
@@ -258,7 +255,6 @@ function select_pattern(){
             printf '%b\n' "${linux_custom_tips}"
         else
             printf '%b\n' "${pattern_starter_tips}"
-            printf '%b\n' "${linux_starter_tips}"
         fi       
         # Show different tips according components select or unselect
         containsElement "(Selected)" "${choices_pattern[@]}"

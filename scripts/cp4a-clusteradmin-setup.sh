@@ -832,7 +832,7 @@ function select_all_namespace(){
     printf "\n"
     while true; do
         if [ -z "$CP4BA_AUTO_ALL_NAMESPACES" ]; then
-            printf "${BOLD_TEXT}Do you want the $CP4BA_NAME Operator support 'All Namespaces'? (Yes/No, default: No) ${RESET_TEXT}"
+            printf "${BOLD_TEXT}Do you want the $CP4BA_NAME Operator support 'All Namespaces'? (Yes/No, default: No) ${RESET_TEXT}\n"
 
             read -erp "" ans
             case "$ans" in
@@ -1977,7 +1977,7 @@ function get_entitlement_registry(){
         "y"|"Y"|"yes"|"Yes"|"YES"|"")
             use_entitlement="yes"
             printf "\n"
-            printf "${BOLD_TEXT}Enter your Entitlement Registry key: ${RESET_TEXT}"
+            printf "${BOLD_TEXT}Enter your Entitlement Registry key: ${RESET_TEXT}\n"
             # During dev, OLM uses stage image repo
             if [[ "$RUNTIME_MODE" == "dev" || $RUNTIME_MODE == "baw-dev" || $RUNTIME_MODE == "process-flow-dev" ]]
             then
@@ -2431,6 +2431,7 @@ function check_airgap_mode(){
                 *) echo "invalid option $REPLY";;
             esac
         done
+        printf "%s\n" "$REPLY"
     else
         AIRGAP_INSTALL=$CP4BA_AUTO_AIRGAP_MODE
         printf '%b\n' "${BOLD_TEXT}Do you wish to setup the cluster for an airgap/offline based CP4BA deployment :${RESET_TEXT} $CP4BA_AUTO_AIRGAP_MODE"
@@ -2480,6 +2481,7 @@ function select_platform(){
                 *) echo "invalid option $REPLY";;
             esac
         done
+        printf "%s\n" "$REPLY"
     else
         PLATFORM_SELECTED=$CP4BA_AUTO_PLATFORM
         printf '%b\n' "${BOLD_TEXT}What type of cloud platform is selected?${RESET_TEXT} $CP4BA_AUTO_PLATFORM"
@@ -2513,14 +2515,14 @@ function select_deployment_type(){
                     options=("Production")
                     PS3='Enter a valid option [1]: '
                 else
-                    options=("Starter" "Production")
+                    options=("Starter (Deprecated)" "Production")
                     PS3='Enter a valid option [1 to 2]: '
                 fi
                 
                 select opt in "${options[@]}"
                 do
                     case $opt in
-                        "Starter")
+                        "Starter (Deprecated)")
                             DEPLOYMENT_TYPE="starter"
                             break
                             ;;
@@ -2531,6 +2533,7 @@ function select_deployment_type(){
                         *) echo "invalid option $REPLY";;
                     esac
                 done
+                printf "%s\n" "$REPLY"
             fi
         fi
     else
@@ -2583,6 +2586,7 @@ function select_user(){
                     echo "invalid option $REPLY"
                 fi
             done
+            printf "%s\n" "$REPLY"
             if [ "$user_name" == "Cluster Admin" ]; then
                 printf '%b\n' "${YELLOW_TEXT}ATTENTION: ${RESET_TEXT}${BOLD_TEXT}When you run cp4a-deployment.sh script, Use cluster admin user.${RESET_TEXT}"
                 sleep 5
@@ -2852,7 +2856,7 @@ fi
 function select_ocp_olm(){
     printf "\n"
     while true; do
-        printf "${BOLD_TEXT}Are you using the OCP Catalog (OLM) to perform this install? (Yes/No, default: No) ${RESET_TEXT}"
+        printf "${BOLD_TEXT}Are you using the OCP Catalog (OLM) to perform this install? (Yes/No, default: No) ${RESET_TEXT}\n"
 
         read -erp "" ans
         case "$ans" in
@@ -2890,12 +2894,12 @@ function get_local_registry_server(){
     fi
 
     if [[ "${OCP_VERSION}" == "3.11" && "${REGISTRY_TYPE}" == "internal" ]];then
-        printf "${BOLD_TEXT}Enter the OCP docker registry service name, for example: docker-registry.default.svc:5000/<project-name>: ${RESET_TEXT}"
+        printf "${BOLD_TEXT}Enter the OCP docker registry service name, for example: docker-registry.default.svc:5000/<project-name>: ${RESET_TEXT}\n"
     elif [[ "${REGISTRY_TYPE}" == "internal" && "${OCP_VERSION}" == "4.4OrLater" ]]
     then
         printf "\n"
         printf "${BOLD_TEXT}Enter the local image registry (e.g., image-registry.openshift-image-registry.svc:5000/<project>)\n${RESET_TEXT}"
-        printf "${BOLD_TEXT}This is required to pull container images and Kubernetes secret creation: ${RESET_TEXT}"
+        printf "${BOLD_TEXT}This is required to pull container images and Kubernetes secret creation: ${RESET_TEXT}\n"
         builtin_dockercfg_secrect_name=($(${CLI_CMD} get secret -n $project_name --no-headers --ignore-not-found | grep default-dockercfg | awk '{print $1}'))
 
         if [ -z "$builtin_dockercfg_secrect_name" ]; then
@@ -2906,7 +2910,7 @@ function get_local_registry_server(){
     elif [[ "${REGISTRY_TYPE}" == "external" || $PLATFORM_SELECTED == "other" ]]
     then
         if [ -z $CP4BA_AUTO_LOCAL_REGISTRY ]; then
-            printf "${BOLD_TEXT}Enter the URL to the docker registry, for example: abc.xyz.com: ${RESET_TEXT}"
+            printf "${BOLD_TEXT}Enter the URL to the docker registry, for example: abc.xyz.com: ${RESET_TEXT}\n"
         fi
     fi
     if [ -z $CP4BA_AUTO_LOCAL_REGISTRY ]; then
@@ -2941,7 +2945,7 @@ function get_local_registry_user(){
     # For Local Registry User
     printf "\n"
     if [ -z "$CP4BA_AUTO_LOCAL_REGISTRY_USER" ]; then
-        printf "${BOLD_TEXT}Enter the user name for your docker registry: ${RESET_TEXT}"
+        printf "${BOLD_TEXT}Enter the user name for your docker registry: ${RESET_TEXT}\n"
         local_registry_user=""
         while [[ $local_registry_user == "" ]]
         do
@@ -2960,7 +2964,7 @@ function get_local_registry_user(){
 function get_local_registry_password(){
     printf "\n"
     if [ -z "$CP4BA_AUTO_LOCAL_REGISTRY_PASSWORD" ]; then
-        printf "${BOLD_TEXT}Enter the password for your docker registry: ${RESET_TEXT}"
+        printf "${BOLD_TEXT}Enter the password for your docker registry: ${RESET_TEXT}\n"
         local_registry_password=""
         while [[ $local_registry_password == "" ]];
         do
@@ -3038,6 +3042,7 @@ function verify_local_registry_password(){
                 *) echo "invalid option $REPLY";;
             esac
         done
+        printf "%s\n" "$REPLY"
     else
         REGISTRY_TYPE="external"
     fi

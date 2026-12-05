@@ -8,7 +8,7 @@
 # disclosure restricted by GSA ADP Schedule Contract with IBM Corp.
 #
 ###############################################################################
-# CP4BA 24.0.0-IF011 catalog
+# CP4BA 24.0.0-IF012 catalog
 apiVersion: operators.coreos.com/v1alpha1
 kind: CatalogSource
 metadata:
@@ -18,11 +18,11 @@ spec:
   displayName: ibm-cp4a-operator
   publisher: IBM
   sourceType: grpc
-  image: icr.io/cpopen/ibm-cp-automation-catalog@sha256:84f0e1ccdaffe050920c68a2b7f55298c4c3b51530f84bb0fe079dfa3ddfb50b
+  image: icr.io/cpopen/ibm-cp-automation-catalog@sha256:ba248e17bd13f9864a2bc2f32f3024f817291e596d54dffb937b73567ebcd40e
   grpcPodConfig:
     securityContextConfig: restricted
 ---
-# IBM CS Flink Operator Catalog 1.20.2 (2.0.19)
+# IBM CS Flink Operator Catalog 1.20.2 (2.0.22)
 apiVersion: operators.coreos.com/v1alpha1
 kind: CatalogSource
 metadata:
@@ -33,7 +33,7 @@ spec:
   publisher: IBM
   sourceType: grpc
   image: >-
-    icr.io/cpopen/ibm-opencontent-flink-operator-catalog@sha256:d3970f055e5bfbe77cd4fbfa9da86bb39597b9474c19fd0a3190cb568c7534af
+    icr.io/cpopen/ibm-opencontent-flink-operator-catalog@sha256:079619dd0248534787d7c0ea1539d54f644c1c4dc0af3f6a1893177aad213c07
   priority: 100
   grpcPodConfig:
     securityContextConfig: restricted
@@ -53,39 +53,39 @@ spec:
   grpcPodConfig:
     securityContextConfig: restricted
 ---
-# IBM Certificate Manager 4.2.24
+# IBM Certificate Manager 4.2.26
 apiVersion: operators.coreos.com/v1alpha1
 kind: CatalogSource
 metadata:
   name: ibm-cert-manager-catalog
   namespace: openshift-marketplace
 spec:
-  displayName: ibm-cert-manager-4.2.24
+  displayName: ibm-cert-manager-4.2.26
   publisher: IBM
   sourceType: grpc
-  image: icr.io/cpopen/ibm-cert-manager-operator-catalog@sha256:f07fd0a600cabaa442137a1b249e453b8d33e9c839cee9ff6accdd1a4a030f31
+  image: icr.io/cpopen/ibm-cert-manager-operator-catalog@sha256:128e9c69a87c61eeccbd6d9c3c1d4a118417a522a97a7bb156a23c5bfcbce514
   grpcPodConfig:
     securityContextConfig: restricted
 ---
-# IBM License Manager 4.2.25
+# IBM License Manager 4.2.27
 apiVersion: operators.coreos.com/v1alpha1
 kind: CatalogSource
 metadata:
   name: ibm-licensing-catalog
   namespace: openshift-marketplace
 spec:
-  displayName: ibm-licensing-4.2.25
+  displayName: ibm-licensing-4.2.27
   publisher: IBM
-  image: icr.io/cpopen/ibm-licensing-catalog@sha256:3c6c91f6a62b65d4e70c967e881c3b172b349c957ba355fc18af6c0305f88b0b
+  image: icr.io/cpopen/ibm-licensing-catalog@sha256:6c8e179fefe596de3d2e9b79638f498f97aaeec0eaa6865c07b5f635272218ad
   sourceType: grpc
   grpcPodConfig:
     securityContextConfig: restricted
 ---
-# IBM Cloud Foundational Services 4.6.23
+# IBM Cloud Foundational Services 4.19.5
 apiVersion: operators.coreos.com/v1alpha1
 kind: CatalogSource
 metadata:
-  name: ibm-cs-install-catalog-v4-6-23
+  name: ibm-cs-install-catalog-v4-19-0
   namespace: openshift-marketplace
   annotations:
     bedrock_catalogsource_priority: '1'
@@ -93,12 +93,12 @@ spec:
   displayName: IBM CS Install Operators
   publisher: IBM
   sourceType: grpc
-  image: icr.io/cpopen/ibm-cs-install-catalog@sha256:9cce5db29ca51367e39be9d3407605c40dc0e85f5ba25bccae1db778ef11cd41
+  image: icr.io/cpopen/ibm-cs-install-catalog@sha256:7d66d6ebc1f8842f6b998a3967eabaff94f987a4994085ed75454b7bfde293cb
   priority: 100
   grpcPodConfig:
     securityContextConfig: restricted
 ---
-# IBM Business Teams Service version 3.35.14 (1.0.40)
+# IBM Business Teams Service version 3.35.16
 apiVersion: operators.coreos.com/v1alpha1
 kind: CatalogSource
 metadata:
@@ -107,18 +107,18 @@ metadata:
   annotations:
     bedrock_catalogsource_priority: '1'
 spec:
-  displayName: BTS Operator
+  displayName: BTS Operator-3.35.16
   publisher: IBM
   sourceType: grpc
-  image: icr.io/cpopen/ibm-bts-operator-catalog@sha256:bb612bbf96912a5b1ef305547c4007cfdaecac0cd22edb4dfabcc9e6d7f50393
+  image: icr.io/cpopen/ibm-bts-operator-catalog@sha256:7aa154cf02fbe5e6fc2f249e06d50300f09ba3421740e680a170cde6d1329d4a
   grpcPodConfig:
     securityContextConfig: restricted
 ---
-# IBM CS IM Operator Catalog 4.5.20
+# IBM CS IM Operator Catalog 4.18.4
 apiVersion: operators.coreos.com/v1alpha1
 kind: CatalogSource
 metadata:
-  name: ibm-iam-operator-catalog
+  name: ibm-iam-operator-catalog-4-18-0
   namespace: openshift-marketplace
   annotations:
     bedrock_catalogsource_priority: '1'
@@ -126,16 +126,17 @@ spec:
   displayName: IBM IAM Operator Catalog
   publisher: IBM
   sourceType: grpc
-  image: icr.io/cpopen/ibm-iam-operator-catalog@sha256:2464627ab3d0d52d84f7f1faa7075aaf3160e1d00de81b931f3b8cc35a47e086
+  image: icr.io/cpopen/ibm-iam-operator-catalog@sha256:bd7535ee4056f917eb1fc8a2dd4d4c6844bff7108e49617d012af17252e5247c
   priority: 100
   grpcPodConfig:
     securityContextConfig: restricted
 ---
-# IBM Zen Operator Catalog 5.1.22 (CASE 3.1.23)
+# IBM Zen Operator Catalog 6.10.8+20260929.112719.45
+# we only update the catalog name when the channel is changed.
 apiVersion: operators.coreos.com/v1alpha1
 kind: CatalogSource
 metadata:
-  name: ibm-zen-operator-catalog
+  name: ibm-zen-operator-catalog-6-10-0
   namespace: openshift-marketplace
   annotations:
     bedrock_catalogsource_priority: '1'
@@ -143,41 +144,55 @@ spec:
   displayName: IBM Zen Operator Catalog
   publisher: IBM
   sourceType: grpc
-  image: icr.io/cpopen/ibm-zen-operator-catalog@sha256:3652ec00b4a7cf2a44899961320dd7bddf7088b499b6110dadb4c550385008ba
+  image: icr.io/cpopen/ibm-zen-operator-catalog@sha256:f36585ad0f278b26fccf617adc39b3ce93e5dbf6bda54b72ea1063bbb226d01b
   priority: 100
   grpcPodConfig:
     securityContextConfig: restricted
 ---
-# IBM Events Operator Catalog 5.2.1
+# IBM PG Operator Catalog v28.4.11 (PostgreSQL Operand version v1.28.11)
 apiVersion: operators.coreos.com/v1alpha1
 kind: CatalogSource
 metadata:
-  name: ibm-events-operator-catalog-v5-2-1
+  name: ibm-pg-operator-catalog
+  namespace: openshift-marketplace
+spec:
+  displayName: ibm-pg-operator-catalog
+  publisher: IBM
+  sourceType: grpc
+  image: icr.io/cpopen/ibm-pg-operator-catalog@sha256:bd08dd5fc468606eb0f1b2734f44e84879c727636db2ca330d2d4d0f30fa72d3
+  grpcPodConfig:
+    securityContextConfig: restricted
+---
+# IBM Events Operator Catalog 6.1.1
+apiVersion: operators.coreos.com/v1alpha1
+kind: CatalogSource
+metadata:
+  name: ibm-events-operator-catalog-v6-1-1
   namespace: openshift-marketplace
   annotations:
     bedrock_catalogsource_priority: '1'
 spec:
-  displayName: IBM Events Operator Catalog-v5.2.1
+  displayName: IBM Events Operator Catalog-v6.1.1
   publisher: IBM
   sourceType: grpc
-  image: icr.io/cpopen/ibm-events-operator-catalog@sha256:228ea92d69daa2350e151d1fe6b14e6fb56eadd0d3b5b5872178180747297687
+  image: icr.io/cpopen/ibm-events-operator-catalog@sha256:1bc19d461af484dcc3601e1f8ddc16b30ea308b4b0109e18895365798c2d7d5f
   priority: 100
   grpcPodConfig:
     securityContextConfig: restricted
 ---
-# Cloud Native PostgresSQL Version 1.28.2 (CASE 5.40.0+20260511.071333.2716)(Postgresql Image Version 14.22)
+# IBM Events Operator Catalog 7.2.0
 apiVersion: operators.coreos.com/v1alpha1
 kind: CatalogSource
 metadata:
-  name: cloud-native-postgresql-catalog
+  name: ibm-events-operator-catalog-v7-2-0
   namespace: openshift-marketplace
   annotations:
     bedrock_catalogsource_priority: '1'
 spec:
-  displayName: Cloud Native Postgresql Catalog
+  displayName: IBM Events Operator Catalog-v7.2.0
   publisher: IBM
   sourceType: grpc
-  image: icr.io/cpopen/ibm-cpd-cloud-native-postgresql-operator-catalog@sha256:563e0032a3d96e39a7f94cc1bcd4fea5ec38d6249da591baaec1473cf58cf7a9
+  image: icr.io/cpopen/ibm-events-operator-catalog@sha256:630c33f7f2bbf189a15eafdec1a0ade79d1100337ee7ec16afb693f927586245
   priority: 100
   grpcPodConfig:
     securityContextConfig: restricted
@@ -192,6 +207,6 @@ spec:
   displayName: ibm-fncm-operator
   publisher: IBM
   sourceType: grpc
-  image: icr.io/cpopen/ibm-fncm-catalog@sha256:13e7f1ae83c7a9b5e6b2d5f80532b9ae8de8de5d34ea294a53c17e216c76c07a
+  image: icr.io/cpopen/ibm-fncm-catalog@sha256:1aa31477c68cdae2f179930603312efeafd8e39b0ff972747e766ceba5a2b1de
   grpcPodConfig:
     securityContextConfig: restricted

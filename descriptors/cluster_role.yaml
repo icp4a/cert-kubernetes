@@ -105,7 +105,7 @@ rules:
   - get
   - list
 - apiGroups:
-  - postgresql.k8s.enterprisedb.io
+  - pg.ibm.com
   resources:
   - clusters
   verbs:

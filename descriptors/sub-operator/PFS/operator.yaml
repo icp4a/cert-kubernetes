@@ -71,7 +71,7 @@ spec:
       containers:
         - name: operator
           # Replace this with the built image name
-          image: icr.io/cpopen/icp4a-pfs-operator@sha256:c38c6fc77889f676c3df5dd45f31594f1986ad2dc4541ec3bb806f41e25d16bb
+          image: icr.io/cpopen/icp4a-pfs-operator@sha256:bd18531d81903e3ca559868b86fe80465f7e6ed0f15b4419f0b43155c9b3cc34
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false

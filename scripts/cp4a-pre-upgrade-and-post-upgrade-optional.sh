@@ -266,7 +266,7 @@ function select_project(){
     printf "\n"
     while true; do
         if [ -z "$CP4BA_AUTO_ALL_NAMESPACES" ]; then
-            printf "\x1B[1mIs your $CP4BA_FULL_NAME Operator in a 'All Namespaces' scope? (Yes/No, default: No): \x1B[0m"
+            printf "\x1B[1mIs your $CP4BA_FULL_NAME Operator in a 'All Namespaces' scope? (Yes/No, default: No): \x1B[0m\n"
 
             read -erp "" ans
             case "$ans" in

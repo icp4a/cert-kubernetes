@@ -76,7 +76,7 @@ spec:
                       - ppc64le
       initContainers:
         - name: folder-prepare-container
-          image: icr.io/cpopen/icp4a-operator@sha256:cf1f05c9863f3de0f715575f6ca5799deee3bad4ef3cf584c2e8cca9863e7a54
+          image: icr.io/cpopen/icp4a-operator@sha256:0e12a724c744b2aba60ad223eaed4f7a54d2a4737f6af3c765401f9de20206cb
           securityContext:
             readOnlyRootFilesystem: true
           volumeMounts:
@@ -119,7 +119,7 @@ spec:
             timeoutSeconds: 5
             failureThreshold: 6
           # Replace this with the built image name
-          image: icr.io/cpopen/icp4a-operator@sha256:cf1f05c9863f3de0f715575f6ca5799deee3bad4ef3cf584c2e8cca9863e7a54
+          image: icr.io/cpopen/icp4a-operator@sha256:0e12a724c744b2aba60ad223eaed4f7a54d2a4737f6af3c765401f9de20206cb
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false

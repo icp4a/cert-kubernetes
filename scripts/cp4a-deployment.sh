@@ -47,7 +47,7 @@ function show_help() {
     echo "  ${YELLOW_TEXT}* To create a custom resource file for a new CP4BA deployment, follow these steps:${RESET_TEXT}"
     echo "      - STEP 1: Run the script with \"-n <CP4BA_NAMESPACE>\"."
     echo "  ${YELLOW_TEXT}* Running the script to upgrade a CP4BA deployment from 21.0.3 IF031/22.0.2 IF006/23.0.2 IF003 or later IFIX to $CP4BA_RELEASE_BASE GA/$CP4BA_RELEASE_BASE.X. You must run the modes in the following order:${RESET_TEXT}"
-    echo "      - STEP 1 (Required): Run the script in [upgradeOperator] mode to upgrade CP4BA operators/migrate (Cluster-scoped -> Cluster-scoped [AllNamespaces] / Cluster-scoped -> Namespace-scoped / Namespace-scoped -> Namespace-scoped) the IBM Cloud Pak foundational services and then shutdown all CP4BA operators before upgrade CP4BA deployment."
+    echo "      - STEP 1 (Required): Run the script in [upgradeOperator] mode to upgrade CP4BA operators/migrate (Cluster-scoped -> Cluster-scoped [AllNamespaces] / Cluster-scoped -> Namespace-scoped / Namespace-scoped -> Namespace-scoped) the IBM Cloud Pak foundational services and then shutdown all CP4BA operators before upgrade CP4BA deployment.This step will also include the Postgres EDB to CNPG migration if required."
     echo "      - STEP 2 (Optional): Run the script in [upgradeOperatorStatus] mode to verify the upgrade of CP4BA operators and dependencies."
     echo "      - STEP 3 (Required): Run the script in [upgradeDeployment] mode to upgrade the CP4BA deployment. The script will generate the new version of the custom resource, which can be reviewed and modified offline, or applied directly without modification."
     echo "      - STEP 4 (Required): Run the script in [upgradeDeploymentStatus] mode to start the necessary CP4BA operators to upgrade the dependent service (zenService) first, then start all CP4BA operators to complete the upgrade of the CP4BA deployment, while also verifying the success of the upgrade."
@@ -2002,6 +2002,7 @@ function select_platform(){
                     *) echo "invalid option $REPLY";;
                 esac
             done
+            printf "%s\n" "$REPLY"
         else
            PLATFORM_SELECTED="${CP4BA_AUTO_PLATFORM}"
            use_entitlement="yes"
@@ -2068,6 +2069,7 @@ function select_platform(){
                         *) echo "invalid option $REPLY";;
                     esac
                 done
+                printf "%s\n" "$REPLY"
                 break
                 ;;
             "n"|"N"|"no"|"No"|"NO"|"")
@@ -2118,14 +2120,13 @@ function select_pattern(){
     if [[ "${PLATFORM_SELECTED}" == "other" ]]; then
         if [[ "${DEPLOYMENT_TYPE}" == "starter" ]];
         then
-            options=("FileNet Content Manager" "Operational Decision Manager" "Automation Decision Services" "Business Automation Application" "Business Automation Workflow Authoring and Automation Workstream Services" "IBM Automation Document Processing")
-            options_cr_val=("content" "decisions" "decisions_ads" "application" "workflow-workstreams" "document_processing")
+            options=("FileNet Content Manager" "Operational Decision Manager" "Automation Decision Services" "Business Automation Application" "Business Automation Workflow Authoring and Automation Workstream Services")
+            options_cr_val=("content" "decisions" "decisions_ads" "application" "workflow-workstreams")
             foundation_0=("BAN" "RR")                 # Foundation for FileNet Content Manager
             foundation_1=("BAN" "RR")                # Foundation for Operational Decision Manager
             foundation_2=("BAN" "RR" "UMS")     # Foundation for Automation Decision Services
             foundation_3=("RR" "UMS" "BAS")     # Foundation for Business Automation Applications (full)
             foundation_4=("RR" "UMS" "AE" "BAS")           # Foundation for Business Automation Workflow and workstreams(Demo)
-            foundation_5=("BAN" "RR" "AE" "BAS" "UMS")  # Foundation for IBM Automation Document Processing
         else
             options=("FileNet Content Manager" "Operational Decision Manager" "Automation Decision Services" "Business Automation Application" "Business Automation Workflow" "(a) Workflow Authoring" "(b) Workflow Runtime" "Automation Workstream Services" "IBM Automation Document Processing" "(a) Development Environment" "(b) Runtime Environment" "Workflow Process Service Authoring")
             options_cr_val=("content" "decisions" "decisions_ads" "application" "workflow" "workflow-authoring" "workflow-runtime" "workstreams" "document_processing" "document_processing_designer" "document_processing_runtime" "workflow-process-service")
@@ -2146,14 +2147,13 @@ function select_pattern(){
     else
         if [[ "${DEPLOYMENT_TYPE}" == "starter" ]];
         then
-            options=("FileNet Content Manager" "Operational Decision Manager" "Automation Decision Services" "Business Automation Application" "Business Automation Workflow Authoring and Automation Workstream Services" "IBM Automation Document Processing")
-            options_cr_val=("content" "decisions" "decisions_ads" "application" "workflow-workstreams" "document_processing")
+            options=("FileNet Content Manager" "Operational Decision Manager" "Automation Decision Services" "Business Automation Application" "Business Automation Workflow Authoring and Automation Workstream Services")
+            options_cr_val=("content" "decisions" "decisions_ads" "application" "workflow-workstreams")
             foundation_0=("BAN" "RR")                 # Foundation for FileNet Content Manager
             foundation_1=("BAN" "RR")                # Foundation for Operational Decision Manager
             foundation_2=("BAN" "RR")     # Foundation for Automation Decision Services
             foundation_3=("RR" "BAS")     # Foundation for Business Automation Applications (full)
             foundation_4=("RR" "AE" "BAS")           # Foundation for Business Automation Workflow and workstreams(Demo)
-            foundation_5=("BAN" "RR" "AE" "BAS")  # Foundation for IBM Automation Document Processing
         else
             options=("FileNet Content Manager" "Operational Decision Manager" "Automation Decision Services" "Business Automation Application" "Business Automation Workflow" "(a) Workflow Authoring" "(b) Workflow Runtime" "Automation Workstream Services" "IBM Automation Document Processing" "(a) Development Environment" "(b) Runtime Environment" "Workflow Process Service Authoring")
             options_cr_val=("content" "decisions" "decisions_ads" "application" "workflow" "workflow-authoring" "workflow-runtime" "workstreams" "document_processing" "document_processing_designer" "document_processing_runtime" "workflow-process-service")
@@ -2178,7 +2178,6 @@ function select_pattern(){
     pattern_starter_tips="\x1B[1mInfo: Except pattern (4/5), Business Automation Navigator will be automatically installed in the environment as it is part of the Cloud Pak for Business Automation foundation platform. \n\nTips:  After you make your first selection you will be able to make additional selections since you can combine multiple selections.\n\x1B[0m"
     pattern_production_tips="\x1B[1mInfo: Business Automation Navigator will be automatically installed in the environment as it is part of the Cloud Pak for Business Automation foundation platform. \n\nTips:  After you make your first selection you will be able to make additional selections since you can combine multiple selections.\n\x1B[0m"
     baw_iaws_tips="\x1B[1mInfo: Note that Business Automation Workflow Authoring (5a) cannot be installed together with Automation Workstream Services (6). However, Business Automation Workflow Runtime (5b) can be installed together with Automation Workstream Services (6).\n\x1B[0m"
-    linux_starter_tips="\x1B[33;5m[ATTENTION]: \x1B[0m\x1B[1;31mIBM Automation Document Processing (6) does NOT support a cluster running a Linux on Z (s390x) or Power (ppc64le) architecture.\n\x1B[0m"
     linux_production_tips="\x1B[33;5m[ATTENTION]: \x1B[0m\x1B[1;31mIBM Automation Document Processing (7a/7b) does NOT support a cluster running a Linux on Z (s390x) or Power (ppc64le) architecture.\n\x1B[0m"
     content_deployed_tips="\x1B[33;5m[ATTENTION]: \x1B[0m\x1B[1;31m\"FileNet Content Manager\" can not be selected because one Content (Kind: content.icp4a.ibm.com) custom resource was deployed.\n\x1B[0m"
     indexof() {
@@ -2353,7 +2352,6 @@ function select_pattern(){
             fi
         else
             printf '%b\n' "${pattern_starter_tips}"
-            printf '%b\n' "${linux_starter_tips}"
         fi
         # Show different tips according components select or unselect
         containsElement "(Selected)" "${choices_pattern[@]}"
@@ -3311,7 +3309,7 @@ function select_optional_component(){
 
 function get_local_registry_password(){
     printf "\n"
-    printf "\x1B[1mEnter the password for your docker registry: \x1B[0m"
+    printf "\x1B[1mEnter the password for your docker registry: \x1B[0m\n"
     local_registry_password=""
     while [[ $local_registry_password == "" ]];
     do
@@ -3333,14 +3331,14 @@ function get_local_registry_password_double(){
                 printf "\n"
                 while [[ $pwd == '' ]] # While pwd is empty...
                 do
-                        printf "\x1B[1mEnter the password for your docker registry: \x1B[0m"
+                        printf "\x1B[1mEnter the password for your docker registry: \x1B[0m\n"
                         read -rsp " " pwd
                 done
 
                 printf "\n"
                 while [[ $pwd2 == '' ]]  # While pwd is empty...
                 do
-                        printf "\x1B[1mEnter the password again: \x1B[0m"
+                        printf "\x1B[1mEnter the password again: \x1B[0m\n"
                         read -rsp " " pwd2
                 done
 
@@ -3450,7 +3448,7 @@ function get_local_registry_server(){
     fi
 
     if [[ "${OCP_VERSION}" == "3.11" && "${REGISTRY_TYPE}" == "internal" ]];then
-        printf "\x1B[1mEnter the OCP docker registry service name, for example: docker-registry.default.svc:5000/<project-name>: \x1B[0m"
+        printf "\x1B[1mEnter the OCP docker registry service name, for example: docker-registry.default.svc:5000/<project-name>: \x1B[0m\n"
     elif [[ "${REGISTRY_TYPE}" == "internal" && "${OCP_VERSION}" == "4.4OrLater" ]]
     then
         printf "\n"
@@ -3492,7 +3490,7 @@ function get_local_registry_server(){
 function get_local_registry_user(){
     # For Local Registry User
     printf "\n"
-    printf "\x1B[1mEnter the user name for your docker registry: \x1B[0m"
+    printf "\x1B[1mEnter the user name for your docker registry: \x1B[0m\n"
     local_registry_user=""
     while [[ $local_registry_user == "" ]]
     do
@@ -3516,7 +3514,7 @@ function get_storage_class_name(){
     printf "\n"
     if [[ $DEPLOYMENT_TYPE == "starter" && ($PLATFORM_SELECTED == "OCP" || $PLATFORM_SELECTED == "other")]] ;
     then
-        printf "\x1B[1mTo provision the persistent volumes and volume claims, enter the file storage classname(RWX): \x1B[0m"
+        printf "\x1B[1mTo provision the persistent volumes and volume claims, enter the file storage classname(RWX): \x1B[0m\n"
 
         while [[ $storage_class_name == "" ]]
         do
@@ -3525,7 +3523,7 @@ function get_storage_class_name(){
                printf '%b\n' "\x1B[1;31mEnter a valid file storage classname(RWX)\x1B[0m"
             fi
         done
-        printf "\x1B[1mTo provision the persistent volumes and volume claims, enter the block storage classname(RWO): \x1B[0m"
+        printf "\x1B[1mTo provision the persistent volumes and volume claims, enter the block storage classname(RWO): \x1B[0m\n"
         if [[ $PLATFORM_SELECTED == "OCP" ]]; then
         while [[ $block_storage_class_name == "" ]]
         do
@@ -3646,6 +3644,7 @@ function verify_local_registry_password(){
                 *) echo "invalid option $REPLY";;
             esac
         done
+        printf "%s\n" "$REPLY"
     else
         REGISTRY_TYPE="external"
     fi
@@ -3656,7 +3655,7 @@ function select_iam_default_admin(){
     printf "\n"
     while true; do
         printf '%b\n' "\x1B[33;5m[ATTENTION]: \x1B[0m\x1B[1;31mIf you are unable to use [cpadmin] as the default IAM admin user due to it having the same username in your LDAP Directory, you need to change the Cloud Pak administrator username. See: \"https://www.ibm.com/docs/en/cpfs?topic=configurations-changing-cloud-pak-administrator-access-credentials#user-name\"\x1B[0m"
-        printf "\x1B[1mDo you want to use the default IAM admin user: [cpadmin] (Yes/No, default: Yes): \x1B[0m"
+        printf "\x1B[1mDo you want to use the default IAM admin user: [cpadmin] (Yes/No, default: Yes): \x1B[0m\n"
         read -erp "" ans
         case "$ans" in
         "y"|"Y"|"yes"|"Yes"|"YES"|"")
@@ -3719,6 +3718,7 @@ function select_profile_type(){
                 *) echo "invalid option $REPLY";;
             esac
         done
+        printf "%s\n" "$REPLY"
       fi
     else
         options_var=("small" "medium" "large")
@@ -3738,7 +3738,7 @@ function select_profile_type(){
 function select_ocp_olm(){
     printf "\n"
     while true; do
-        printf "\x1B[1mAre you using the OCP Catalog (OLM) to perform this install? (Yes/No, default: No) \x1B[0m"
+        printf "\x1B[1mAre you using the OCP Catalog (OLM) to perform this install? (Yes/No, default: No) \x1B[0m\n"
 
         read -erp "" ans
         case "$ans" in
@@ -3768,7 +3768,7 @@ function select_deployment_type(){
         printf '%b\n' "\x1B[1mWhat type of deployment is being performed?\x1B[0m"
 
         COLUMNS=12
-        options=("Starter" "Production")
+        options=("Starter (Deprecated)" "Production")
         if [ -z "$existing_deployment_type" ]; then
           if [[ $CP4BA_DEPLOYMENT_TYPE != ""  ]]; then
             DEPLOYMENT_TYPE=$CP4BA_DEPLOYMENT_TYPE
@@ -3777,7 +3777,7 @@ function select_deployment_type(){
             select opt in "${options[@]}"
             do
                 case $opt in
-                    "Starter")
+                    "Starter (Deprecated)")
                         DEPLOYMENT_TYPE="starter"
                         break
                         ;;
@@ -3788,6 +3788,7 @@ function select_deployment_type(){
                     *) echo "invalid option $REPLY";;
                 esac
             done
+                    printf "%s\n" "$REPLY"
           fi
         else
             options_var=("Starter" "Production")
@@ -3838,7 +3839,7 @@ function enable_ae_data_persistence_baa(){
 function select_ldap_type_for_wfps_authoring(){
     info "LDAP configuration is not required for the IBM Workflow Process Service Authoring, but if you want to login with LDAP user, select Yes. If you select No, you can manually add the LDAP connection after installation. For more information, from https://www.ibm.com/docs/en/cloud-paks/cp-biz-automation/$CP4BA_RELEASE_BASE navigate to Installing --> Installing Production Deployment --> Installing a CP4BA multi-pattern production deployment --> Completing post-installation tasks --> Cloud Pak for Business Automation Foundation --> Business Automation Studio."
     while true; do
-        printf "\x1B[1mDo you want use the LDAP for the IBM Workflow Process Service Authoring? (Yes/No): \x1B[0m"
+        printf "\x1B[1mDo you want use the LDAP for the IBM Workflow Process Service Authoring? (Yes/No): \x1B[0m\n"
         read -erp "" ans
         case "$ans" in
         "y"|"Y"|"yes"|"Yes"|"YES")
@@ -3909,7 +3910,7 @@ function select_restricted_internet_access(){
     printf "\n"
     echo ""
     while true; do
-        printf "\x1B[1mDo you want to restrict network egress to unknown external destination for this CP4BA deployment?\x1B[0m ${YELLOW_TEXT}(Notes: CP4BA $CP4BA_RELEASE_BASE prevents all network egress to unknown destinations by default. You can either (1) enable all egress or (2) accept the new default and create network policies to allow your specific communication targets as documented in the knowledge center.)${RESET_TEXT} (Yes/No, default: Yes): "
+        printf "\x1B[1mDo you want to restrict network egress to unknown external destination for this CP4BA deployment?\x1B[0m ${YELLOW_TEXT}(Notes: CP4BA $CP4BA_RELEASE_BASE prevents all network egress to unknown destinations by default. You can either (1) enable all egress or (2) accept the new default and create network policies to allow your specific communication targets as documented in the knowledge center.)${RESET_TEXT} (Yes/No, default: Yes): \n"
         read -erp "" ans
         case "$ans" in
         "y"|"Y"|"yes"|"Yes"|"YES"|"")
@@ -3938,7 +3939,7 @@ function select_fips_enable(){
     elif [[ "$all_fips_enabled_flag" == "Yes" ]]; then
         printf "\n"
         while true; do
-            printf "\x1B[1mYour OCP cluster has FIPS enabled, do you want to enable FIPS with this CP4BA deployment？\x1B[0m${YELLOW_TEXT} (Notes: If you select \"Yes\", in order to complete enablement of FIPS for CP4BA, refer to \"FIPS wall\" configuration in IBM documentation.)${RESET_TEXT} (Yes/No, default: No): "
+            printf "\x1B[1mYour OCP cluster has FIPS enabled, do you want to enable FIPS with this CP4BA deployment？\x1B[0m${YELLOW_TEXT} (Notes: If you select \"Yes\", in order to complete enablement of FIPS for CP4BA, refer to \"FIPS wall\" configuration in IBM documentation.)${RESET_TEXT} (Yes/No, default: No): \n"
             read -erp "" ans
             case "$ans" in
             "y"|"Y"|"yes"|"Yes"|"YES")
@@ -3984,6 +3985,7 @@ function select_ldap_type(){
             *) echo "invalid option $REPLY";;
         esac
     done
+    printf "%s\n" "$REPLY"
 
 }
 function set_ldap_type_foundation(){
@@ -4097,7 +4099,7 @@ function set_external_ldap(){
     printf "\n"
 
     while true; do
-        printf "\x1B[1mWill an external LDAP be used as part of the configuration? \x1B[0m"
+        printf "\x1B[1mWill an external LDAP be used as part of the configuration? \x1B[0m\n"
 
         read -erp "" ans
         case "$ans" in
@@ -4433,7 +4435,7 @@ function select_aca_tenant(){
     order_number=1
     while (( ${#aca_tenant_arr[@]} < $aca_tenant_number ));
     do
-        printf "\x1B[1mWhat is the name of tenant ${order_number}? \x1B[0m"
+        printf "\x1B[1mWhat is the name of tenant ${order_number}? \x1B[0m\n"
         read -erp "" aca_tenant_name
         if [ -z "$aca_tenant_number" ]; then
             printf '%b\n' "\x1B[1;31mEnter a valid tenant name\x1B[0m"
@@ -4467,6 +4469,7 @@ function select_baw_only(){
             *) echo "invalid option $REPLY";;
         esac
     done
+    printf "%s\n" "$REPLY"
 
     if [[ $PLATFORM_SELECTED == "other" ]]; then
         foundation_baw=("BAN" "RR" "UMS" "AE")
@@ -5396,7 +5399,7 @@ function select_gpu_document_processing(){
     ENABLE_GPU_ARIA=""
     while [[ $set_gpu_enabled == "" ]];
     do
-        printf "\x1B[1mAre there GPU enabled worker nodes (Yes/No)? \x1B[0m"
+        printf "\x1B[1mAre there GPU enabled worker nodes (Yes/No)? \x1B[0m\n"
         read -erp "" set_gpu_enabled
         case "$set_gpu_enabled" in
         "y"|"Y"|"yes"|"Yes"|"YES")
@@ -8748,6 +8751,113 @@ function shutdown_operator(){
     echo "Done!"
 }
 
+# run_wfps_edb_backup: Detect WfPS EDB cluster, run backup, and record state in a ConfigMap.
+# The ConfigMap (wfps-edb-cnpg-migration-state) is read by the upgradeDeploymentStatus restore block.
+# Using a ConfigMap instead of /tmp ensures the restore gate survives reboots and works even when
+# upgradeDeploymentStatus is run on a different machine.
+# Parameters: $1 = namespace, $2 = CUR_DIR (path to scripts dir, for wfps-migrate-edb-to-cnpg.sh)
+function run_wfps_edb_backup() {
+    local ns="$1"
+    local scripts_dir="$2"
+    local wfps_edb_cluster wfps_cnpg_cluster backup_dir
+
+    wfps_edb_cluster=$(${CLI_CMD} get cluster.postgresql.k8s.enterprisedb.io -n "$ns" \
+        --no-headers --ignore-not-found 2>/dev/null \
+        | awk '{print $1}' | grep -E -- "-postgre$" | grep -v "^postgres-cp4ba$" | head -n 1 || true)
+
+    wfps_cnpg_cluster=$(${CLI_CMD} get clusters.pg.ibm.com -n "$ns" \
+        --no-headers --ignore-not-found 2>/dev/null \
+        | awk '{print $1}' | grep -E -- "-postgre$" | grep -v "^postgres-cp4ba$" | head -n 1 || true)
+
+    if [[ -n "$wfps_edb_cluster" ]]; then
+        info "WfPS Runtime EDB cluster detected: $wfps_edb_cluster"
+        info "Scaling down WfPS operator before backup to prevent reconciliation conflicts..."
+        ${CLI_CMD} scale --replicas=0 deployment ibm-cp4a-wfps-operator -n "${TEMP_OPERATOR_PROJECT_NAME:-$CP4BA_OPERATOR_NS}" >/dev/null 2>&1 || true
+        ${CLI_CMD} scale --replicas=0 deployment ibm-cp4a-wfps-operator-controller-manager -n "${TEMP_OPERATOR_PROJECT_NAME:-$CP4BA_OPERATOR_NS}" >/dev/null 2>&1 || true
+        info "Running WfPS EDB to IBM CloudNativePG backup before operator upgrade..."
+        backup_dir="/tmp/wfps_migration_backup"
+        printf "\n"
+        if bash "${scripts_dir}/wfps-migrate-edb-to-cnpg.sh" -m backup -n "$ns" -d "$backup_dir"; then
+            success "WfPS EDB backup completed successfully."
+            # Clean up old EDB cluster object, jobs and services so CNPG can provision cleanly from scratch (DBACLD-276710)
+            ${CLI_CMD} delete cluster.postgresql.k8s.enterprisedb.io "$wfps_edb_cluster" -n "$ns" --ignore-not-found >/dev/null 2>&1 || true
+            ${CLI_CMD} delete job "${wfps_edb_cluster}-1-initdb" -n "$ns" --ignore-not-found >/dev/null 2>&1 || true
+            ${CLI_CMD} delete svc "${wfps_edb_cluster}-r" "${wfps_edb_cluster}-rw" "${wfps_edb_cluster}-ro" "${wfps_edb_cluster}-any" -n "$ns" --ignore-not-found >/dev/null 2>&1 || true
+            # Record migration state in a ConfigMap so upgradeDeploymentStatus can find it
+            # regardless of which machine or session runs the restore step.
+            ${CLI_CMD} apply -f - >/dev/null 2>&1 <<EOF
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: wfps-edb-cnpg-migration-state
+  namespace: $ns
+  labels:
+    app: cp4ba
+    migration: wfps-edb-to-cnpg
+data:
+  migration-pending: "true"
+  backup-directory: "$backup_dir"
+EOF
+        else
+            fail "WfPS EDB backup failed. Please resolve the issue and re-run upgradeOperator."
+            exit 1
+        fi
+        printf "\n"
+    elif [[ -n "$wfps_cnpg_cluster" ]]; then
+        info "WfPS Runtime IBM PG cluster detected: $wfps_cnpg_cluster"
+        info "Running WfPS PostgreSQL safety backup before operator upgrade..."
+        backup_dir="/tmp/wfps_migration_backup"
+        printf "\n"
+        if bash "${scripts_dir}/wfps-migrate-edb-to-cnpg.sh" -m backup -n "$ns" -d "$backup_dir"; then
+            success "WfPS PostgreSQL safety backup completed successfully."
+            # Record state with migration-pending: false so in-place upgrade preserves data without triggering restore
+            ${CLI_CMD} apply -f - >/dev/null 2>&1 <<EOF
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: wfps-edb-cnpg-migration-state
+  namespace: $ns
+  labels:
+    app: cp4ba
+    migration: wfps-edb-to-cnpg
+data:
+  migration-pending: "false"
+  backup-directory: "$backup_dir"
+EOF
+        else
+            warning "WfPS PostgreSQL safety backup encountered an issue. Proceeding with upgrade..."
+        fi
+        printf "\n"
+    else
+        info "No WfPS PostgreSQL cluster found. Skipping WfPS database backup."
+    fi
+}
+
+function patch_edb_configmap(){
+# DBACLD-166239 -> Update EDB configmap ibm-zen-metastore-edb-cm to add new parameters with CPFS 4.10 or later.
+# During upgrade, we check the existence of the configmap along with these 2 new parameters (DATABASE_ENABLE_SSL and DATABASE_SSL_MODE).
+# If those parameters exists then we will not patch the configmap as the configmap is same for embedded and external postgres.
+# Input:
+#   namespace: The namespace that the configmap is located
+
+local namespace=$1
+
+is_edb_missing_ssl_enable_param=$(${CLI_CMD} get configmap ${ZEN_EDB_CFG} -n $namespace -o jsonpath='{.data.DATABASE_ENABLE_SSL}' 2>&1 )
+is_edb_missing_ssl_mode_param=$(${CLI_CMD} get configmap ${ZEN_EDB_CFG} -n $namespace -o jsonpath='{.data.DATABASE_SSL_MODE}' 2>&1 )
+
+#Patch cm if DATABASE_ENABLE_SSL does not exist
+if [[  -z $is_edb_missing_ssl_enable_param ]]; then
+    info "Patching ${ZEN_EDB_CFG} with DATABASE_ENABLE_SSL parameter"
+    ${CLI_CMD} patch configmap ${ZEN_EDB_CFG} -n $namespace --type=merge -p '{"data": {"DATABASE_ENABLE_SSL":"'true'"}}'
+fi
+#Patch cm if DATABASE_SSL_MODE does not exist
+if [[  -z $is_edb_missing_ssl_mode_param ]]; then
+    info "Patching ${ZEN_EDB_CFG} with DATABASE_SSL_MODE parameter"
+    ${CLI_CMD} patch configmap ${ZEN_EDB_CFG} -n $namespace --type=merge -p '{"data": {"DATABASE_SSL_MODE":"require"}}'
+
+fi
+}
+
 function cncf_install(){
   sed -e '/dba_license/{n;s/value:.*/value: accept/;}' ${CUR_DIR}/../upgradeOperator.yaml > ${CUR_DIR}/../upgradeOperatorsav.yaml ;  mv ${CUR_DIR}/../upgradeOperatorsav.yaml ${CUR_DIR}/../upgradeOperator.yaml
   sed -e '/baw_license/{n;s/value:.*/value: accept/;}' ${CUR_DIR}/../upgradeOperator.yaml > ${CUR_DIR}/../upgradeOperatorsav.yaml ;  mv ${CUR_DIR}/../upgradeOperatorsav.yaml ${CUR_DIR}/../upgradeOperator.yaml
@@ -9093,7 +9203,9 @@ if [ "$RUNTIME_MODE" == "upgradeOperator" ]; then
             cr_type="content"
             cp4ba_cr_metaname=$(${CLI_CMD} get content $content_cr_name -n $CP4BA_SERVICES_NS -o yaml | ${YQ_CMD} '.metadata.name' -)
             owner_ref=$(${CLI_CMD} get content $content_cr_name -n $CP4BA_SERVICES_NS -o yaml | ${YQ_CMD} '.metadata.ownerReferences.[0].kind' -)
+            top_level_cr_kind="content"
             if [[ ${owner_ref} == "ICP4ACluster" ]]; then
+            top_level_cr_kind="icp4acluster"
                 echo
             else
                 ${CLI_CMD} get $cr_type $content_cr_name -n $CP4BA_SERVICES_NS -o yaml > ${UPGRADE_DEPLOYMENT_CONTENT_CR_TMP}
@@ -9203,6 +9315,22 @@ if [ "$RUNTIME_MODE" == "upgradeOperator" ]; then
             fi
         fi
     fi
+
+    ############## Start - Check ibm-events-v1-conversion RBAC prerequisite ##############
+    # The Events Operator must be upgraded from v5.2.1 to v7.x when the deployment includes
+    # BAI, WfPS, Decisions, or Kafka.  The CRD conversion job requires a ClusterRole and
+    # ClusterRoleBinding (ibm-events-v1-conversion) that can only be applied by a cluster
+    # administrator.  check_ibm_events_v1_conversion_rbac() verifies they exist and exits
+    # with instructions if they do not — it never attempts to apply them itself.
+    if [[ (" ${EXISTING_OPT_COMPONENT_ARR[@]} " =~ "bai") || \
+          (" ${EXISTING_OPT_COMPONENT_ARR[@]} " =~ "kafka") || \
+          (" ${EXISTING_OPT_COMPONENT_ARR[@]} " =~ "wfps_authoring") || \
+          (" ${EXISTING_PATTERN_ARR[@]} " =~ "decisions") || \
+          (" ${EXISTING_PATTERN_ARR[@]} " =~ "workflow-process-service") || \
+          $bai_flag == "true" ]]; then
+        check_ibm_events_v1_conversion_rbac "$CP4BA_OPERATOR_NS"
+    fi
+    ############## End - Check ibm-events-v1-conversion RBAC prerequisite ##############
 
     info "Starting to upgrade CP4BA operators and IBM Cloud Pak foundational services"
 
@@ -9319,7 +9447,57 @@ if [ "$RUNTIME_MODE" == "upgradeOperator" ]; then
             exit 1
         fi
     fi
+    ############## Start - Check if CPfs migration can be skipped ##############
 
+    # Check if ${EDB_CNPG_MIGRATION_CM_NAME} ConfigMap exists and has completion flags set
+    # If upgradeOperator-completed and cm-valid are both true, skip CPfs migration steps
+    source "$CUR_DIR/helper/edb-to-cnpg-migration/cp4a-migrate-edb-to-cnpg.sh"
+    SKIP_CPFS_MIGRATION="false"
+    # Fetch both ConfigMap fields in a single kubectl call
+    EDB_MIGRATION_CM_DATA=$(${CLI_CMD} get configmap ${EDB_CNPG_MIGRATION_CM_NAME} -n "$CP4BA_SERVICES_NS" -o jsonpath='{.data.upgradeOperator-completed},{.data.cm-valid}' 2>/dev/null)
+
+    if [[ -n "$EDB_MIGRATION_CM_DATA" ]]; then
+        # Parse the comma-separated values
+        IFS=',' read -r UPGRADE_OPERATOR_COMPLETED CM_VALID <<< "$EDB_MIGRATION_CM_DATA"
+
+        # Default to false if values are empty
+        UPGRADE_OPERATOR_COMPLETED=${UPGRADE_OPERATOR_COMPLETED:-false}
+        CM_VALID=${CM_VALID:-false}
+
+        if [[ "$UPGRADE_OPERATOR_COMPLETED" == "true" && "$CM_VALID" == "true" ]]; then
+            SKIP_CPFS_MIGRATION="true"
+            info "EDB-CNPG migration ConfigMap indicates upgradeOperator phase is already completed."
+            info "Skipping CPfs migration mode determination and related steps."
+            printf "\n"
+        fi
+    fi
+    # Source the file that will help include some display message functions
+    source ${CUR_DIR}/helper/messages.sh
+    ############## End - Check if CPfs migration can be skipped ##############
+
+    # This block will ONLy execute if EDB to CNPG migration failed in some stage and the Operators completed the upgrade of operators compleeted without issues
+    if [[ "$SKIP_CPFS_MIGRATION" == "true" ]]; then
+        ############## Start - Phased EDB to CNPG Migration Integration ##############
+        # Check if EDB PostgreSQL is detected and execute phased migration
+        # This section integrates the migration directly into upgradeOperator mode
+        # using ConfigMap-based state tracking for resumability
+
+        success "CP4BA operator upgrade to version ${CP4BA_CSV_VERSION} has been detected and is complete."
+        info "The remaining step is the EDB to IBM CloudNativePG migration."
+        info "The script will now proceed with the database migration..."
+        printf "\n"
+
+        # Call the EDB migration handler function
+        if ! handle_edb_migration_process "$CP4BA_SERVICES_NS" "$CP4BA_OPERATOR_NS" "$top_level_cr_kind"; then
+            # Migration not complete, exit to allow retry
+            echo
+        fi
+        ############## End - Phased EDB to CNPG Migration Integration ##############
+
+        # Display next steps for major upgrade after upgradeOperator mode
+        next_steps_for_major_upgrade_after_upgrade_operator_mode "$CP4BA_SERVICES_NS" "$css_flag" "$CUR_DIR"
+        exit 1
+    fi
     # Checking CPfs mode
 
     # After direct upgrade to 24.0.0 or 24.0.0 IF001 complete as following migration mode.
@@ -10315,6 +10493,31 @@ if [ "$RUNTIME_MODE" == "upgradeOperator" ]; then
         fi
     fi
 
+    ############## Start - Check and annotate BusinessTeamsService for migration ##############
+    # Check if BusinessTeamsService CR exists and annotate it for migration
+    BTS_CR_NAME=$(${CLI_CMD} get BusinessTeamsService -n "$CP4BA_SERVICES_NS" --no-headers --ignore-not-found 2>/dev/null | awk '{print $1}')
+
+    if [[ -n "$BTS_CR_NAME" ]]; then
+        info "Found BusinessTeamsService CR: $BTS_CR_NAME in namespace $CP4BA_SERVICES_NS"
+        info "Annotating BusinessTeamsService CR with migration-in-progress annotation..."
+
+        if ${CLI_CMD} patch BusinessTeamsService "$BTS_CR_NAME" -n "$CP4BA_SERVICES_NS" \
+            --type=merge \
+            -p '{"metadata":{"annotations":{"operator.ibm.com/migration-in-progress":"true"}}}' >&3 2>&3; then
+            success "Successfully annotated BusinessTeamsService CR: $BTS_CR_NAME"
+        else
+            error "Failed to annotate BusinessTeamsService CR: $BTS_CR_NAME"
+            echo
+            echo "${YELLOW_TEXT}[ATTENTION]:${RESET_TEXT} Please manually run the following command to annotate the BusinessTeamsService CR:"
+            echo "           ${GREEN_TEXT}${CLI_CMD} patch BusinessTeamsService $BTS_CR_NAME -n $CP4BA_SERVICES_NS --type=merge -p '{\"metadata\":{\"annotations\":{\"operator.ibm.com/migration-in-progress\":\"true\"}}}'${RESET_TEXT}"
+            echo
+            displayEdbMigrationRetryMessage "backup" "$CP4BA_SERVICES_NS" "$CP4BA_CSV_VERSION"
+            exit 1
+        fi
+        echo
+    fi
+    ############## End - Check and annotate BusinessTeamsService for migration ##############
+
     if [[ "$PLATFORM_SELECTED" == "other" ]]; then
         [ -f ${UPGRADE_DEPLOYMENT_FOLDER}/upgradeOperator.yaml ] && rm ${UPGRADE_DEPLOYMENT_FOLDER}/upgradeOperator.yaml
         cp ${CUR_DIR}/../descriptors/operator.yaml ${UPGRADE_DEPLOYMENT_FOLDER}/upgradeOperator.yaml
@@ -10448,7 +10651,17 @@ EOF
         #         fi
         #     fi
         # fi
-        
+
+        ############## Start - WfPS Database Backup (BEFORE subscription channel switch) ##############
+        # Run WfPS backup HERE — before patching subscription channels — so the postgres
+        # pod is guaranteed stable. Patching the ibm-cp4a-wfps-operator subscription channel
+        # triggers OLM to install the new ibm-pg-operator CSV, which immediately starts
+        # reprovisioning the CNPG cluster pod. Any exec into the pod after that point risks
+        # a "container not found" error if the pod is mid-transition.
+        CUR_DIR=$(realpath "$(dirname "${BASH_SOURCE[0]}")")
+        run_wfps_edb_backup "$CP4BA_SERVICES_NS" "$CUR_DIR"
+        ############## End - WfPS Database Backup (BEFORE subscription channel switch) ##############
+
         #  Patch CP4BA channel to latest version, wait for all the operators are upgraded before applying operandRequest.
         sub_inst_list=$(${CLI_CMD} get subscription.operators.coreos.com -n $TEMP_OPERATOR_PROJECT_NAME|grep ibm-cp4a-operator-catalog|awk '{if(NR>0){if(NR==1){ arr=$1; }else{ arr=arr" "$1; }} } END{ print arr }')
         if [[ -z $sub_inst_list ]]; then
@@ -10573,7 +10786,7 @@ EOF
             for ((retry=0;retry<=${maxRetry};retry++)); do
                 cp4a_catalog_pod_name=$(${CLI_CMD} get pod -l=olm.catalogSource=ibm-cp4a-operator-catalog -n $TEMP_CATALOG_PROJECT_NAME -o 'custom-columns=NAME:.metadata.name,PHASE:.status.phase,READY:.status.containerStatuses[0].ready,DELETED:.metadata.deletionTimestamp' --no-headers | grep 'Running' | grep 'true' | grep '<none>' | head -1 | awk '{print $1}')
                 fncm_catalog_pod_name=$(${CLI_CMD} get pod -l=olm.catalogSource=ibm-fncm-operator-catalog -n $TEMP_CATALOG_PROJECT_NAME -o 'custom-columns=NAME:.metadata.name,PHASE:.status.phase,READY:.status.containerStatuses[0].ready,DELETED:.metadata.deletionTimestamp' --no-headers | grep 'Running' | grep 'true' | grep '<none>' | head -1 | awk '{print $1}')
-                postgresql_catalog_pod_name=$(${CLI_CMD} get pod -l=olm.catalogSource=cloud-native-postgresql-catalog -n $TEMP_CATALOG_PROJECT_NAME -o 'custom-columns=NAME:.metadata.name,PHASE:.status.phase,READY:.status.containerStatuses[0].ready,DELETED:.metadata.deletionTimestamp' --no-headers | grep 'Running' | grep 'true' | grep '<none>' | head -1 | awk '{print $1}')
+                postgresql_catalog_pod_name=$(${CLI_CMD} get pod -l=olm.catalogSource=ibm-pg-operator-catalog -n $TEMP_CATALOG_PROJECT_NAME -o 'custom-columns=NAME:.metadata.name,PHASE:.status.phase,READY:.status.containerStatuses[0].ready,DELETED:.metadata.deletionTimestamp' --no-headers | grep 'Running' | grep 'true' | grep '<none>' | head -1 | awk '{print $1}')
                 cs_catalog_pod_name=$(${CLI_CMD} get pod -l=olm.catalogSource=$CS_CATALOG_VERSION -n $TEMP_CATALOG_PROJECT_NAME -o 'custom-columns=NAME:.metadata.name,PHASE:.status.phase,READY:.status.containerStatuses[0].ready,DELETED:.metadata.deletionTimestamp' --no-headers | grep 'Running' | grep 'true' | grep '<none>' | head -1 | awk '{print $1}')
                 if [ $ENABLE_PRIVATE_CATALOG -eq 1 ]; then
                     cert_mgr_catalog_pod_name=$(${CLI_CMD} get pod -l=olm.catalogSource=ibm-cert-manager-catalog -n $CERT_MANAGER_PROJECT -o 'custom-columns=NAME:.metadata.name,PHASE:.status.phase,READY:.status.containerStatuses[0].ready,DELETED:.metadata.deletionTimestamp' --no-headers | grep 'Running' | grep 'true' | grep '<none>' | head -1 | awk '{print $1}')
@@ -10590,7 +10803,7 @@ EOF
                         elif [[ -z $fncm_catalog_pod_name ]]; then
                             warning "Timeout waiting for ibm-fncm-operator-catalog catalog pod to be ready in the project \"$TEMP_CATALOG_PROJECT_NAME\""
                         elif [[ -z $postgresql_catalog_pod_name ]]; then
-                            warning "Timeout waiting for cloud-native-postgresql-catalog catalog pod to be ready in the project \"$TEMP_CATALOG_PROJECT_NAME\""
+                            warning "Timeout waiting for ibm-pg-operator-catalog catalog pod to be ready in the project \"$TEMP_CATALOG_PROJECT_NAME\""
                         elif [[ -z $cs_catalog_pod_name ]]; then
                             warning "Timeout waiting for $CS_CATALOG_VERSION catalog pod to be ready in the project \"$TEMP_CATALOG_PROJECT_NAME\""
                         elif [[ -z $cert_mgr_catalog_pod_name ]]; then
@@ -11649,6 +11862,38 @@ EOF
             fi
         fi
 
+        ################## Start - Apply CPFS 4.19.2 operandConfig WORKAROUND ####################
+        # WORKAROUND: https://jsw.ibm.com/browse/DBACLD-251141
+        # CPFS 4.19.2 upgrade issue — patch operandConfig common-service to set
+        # spec.services[].resources[].data.spec.primaryUpdateMethod=restart on the common-service-db
+        # PostgreSQL Cluster resource so CPFS can complete the upgrade without a rolling-update failure.
+        # This is applied immediately after setup_tenant.sh completes so CPFS picks it up on its
+        # next reconcile cycle.  Remove once the CPFS team ships an official fix.
+        if [[ "$UPGRADE_MODE" == "dedicated2dedicated" ]]; then
+            cpfs_services_ns="$CP4BA_SERVICES_NS"
+        else
+            cpfs_services_ns="ibm-common-services"
+        fi
+        info "Applying CPFS 4.19.2 workaround: patching operandConfig 'common-service' in namespace \"$cpfs_services_ns\""
+        if ${CLI_CMD} get operandconfig common-service -n "$cpfs_services_ns" --no-headers --ignore-not-found >&3 2>&3; then
+            _cpfs_patched=$(${CLI_CMD} get operandconfig common-service -n "$cpfs_services_ns" -o yaml | \
+              ${YQ_CMD} '(.spec.services[] | select(.resources) | .resources[] | select(.apiVersion == "pg.ibm.com/v1" and .kind == "Cluster" and .name == "common-service-db") | .data.spec.primaryUpdateMethod) = "restart"')
+            if [[ -n "$_cpfs_patched" ]]; then
+                echo "$_cpfs_patched" | ${CLI_CMD} apply -f - >&3 2>&3
+                if [[ $? -eq 0 ]]; then
+                    success "Successfully applied CPFS 4.19.2 workaround to operandConfig 'common-service' in namespace \"$cpfs_services_ns\""
+                else
+                    warning "Failed to patch operandConfig 'common-service' in namespace \"$cpfs_services_ns\" — apply the following command manually:"
+                    echo "  ${CLI_CMD} get operandconfig common-service -n $cpfs_services_ns -o yaml | ${YQ_CMD} '(.spec.services[] | select(.resources) | .resources[] | select(.apiVersion == \"pg.ibm.com/v1\" and .kind == \"Cluster\" and .name == \"common-service-db\") | .data.spec.primaryUpdateMethod) = \"restart\"' | ${CLI_CMD} apply -f -"
+                fi
+            else
+                warning "Could not read operandConfig 'common-service' from namespace \"$cpfs_services_ns\" — skipping CPFS 4.19.2 workaround."
+            fi
+        else
+            info "operandConfig 'common-service' not found in namespace \"$cpfs_services_ns\" — skipping CPFS 4.19.2 workaround."
+        fi
+        ################## End - Apply CPFS 4.19.2 operandConfig WORKAROUND ####################
+
         # Check IBM Cloud Pak foundational services Operator $CS_OPERATOR_VERSION
         maxRetry=30
         echo "****************************************************************************"
@@ -11823,6 +12068,9 @@ EOF
         done
         success "Completed to check the channel of subscription for CP4BA operators"
 
+        # DBACLD-166239 -> Update EDB configmap ibm-zen-metastore-edb-cm to add new parameters with CPFS 4.10 or later by calling patch_edb_configmap()
+        patch_edb_configmap $CP4BA_SERVICES_NS
+
         # DBACLD-168537: need to re-create {{meta.name}}-fncm-custom-ssl-secret to add CSS DNSName (in case they are missing from previous deployment) which will be included in FNCM's keystores
         cr_name=$(${CLI_CMD} get icp4acluster -n $CP4BA_SERVICES_NS --no-headers --ignore-not-found | awk '{print $1}')
         if [[ -z $cr_name ]]; then
@@ -11889,6 +12137,27 @@ EOF
                 echo "      From the above Link Navigate to --> Under Upgrading topic --> Upgrading from 23.0.2 --> Upgrading CP4BA multi-pattern clusters from 23.0.2  --> Upgrading your IBM Cloud Pak deployment from 23.0.2  --> Updating the custom resource for each capability in your deployment"
             fi
         else
+            # Since we are introducing this in IF011 and at this point you have to be on atleast IF009 , there is no major upgrade scenario to 24.0.0 that requires the migration.
+            ############## Start - Phased EDB to CNPG Migration Integration ##############
+            # Check if EDB PostgreSQL is detected and execute phased migration
+            # This section integrates the migration directly into upgradeOperator mode
+            # using ConfigMap-based state tracking for resumability
+            if is_edb_detected "$CP4BA_SERVICES_NS"; then
+                info " CP4BA Operators will be shut down before executing the EDB to CNPG migration."
+                shutdown_operator $TEMP_OPERATOR_PROJECT_NAME
+                printf "\n"
+                # Only proceed with migration if postgres-cp4ba instance is detected
+                if [[ "$CP4BA_EDB_INSTANCE_DETECTED" == "true" ]]; then
+                    # Call the EDB migration handler function
+                    if ! handle_edb_migration_process "$CP4BA_SERVICES_NS" "$CP4BA_OPERATOR_NS" "$top_level_cr_kind"; then
+                        # Migration not complete, exit to allow retry
+                        echo
+                    fi
+                else
+                    info "EDB instances detected, but postgres-cp4ba instance not found. Skipping CP4BA EDB migration."
+                fi
+            fi
+            ############## End - Phased EDB to CNPG Migration Integration ##############
             # for upgrading IFIX by IFIX
             # -- https://jsw.ibm.com/browse/DBACLD-177573 - <Incorrect Script Path in [NEXT ACTIONS] Output of cp4a-deployment.sh for 24.0.1 IFixes upgrade> Adding CUR_DIR in else statement as well
             CUR_DIR=$(realpath "$(dirname "${BASH_SOURCE[0]}")")
@@ -11952,7 +12221,7 @@ EOF
                                     fi
                                 fi
                             done
-                            if [[ "$newer_exists" == "true" ]]; then
+                            if [[ "$newer_exists" == "true" ]] && ! is_catalog_source_in_use "$old_catalog" "$CLEANUP_NAMESPACE"; then
                                 info "Deleting old catalog source: $old_catalog from namespace: $CLEANUP_NAMESPACE"
                                 ${CLI_CMD} delete catalogsource "$old_catalog" -n "$CLEANUP_NAMESPACE" --ignore-not-found >&3 2>&3
                                 if [ $? -eq 0 ]; then
@@ -12127,6 +12396,30 @@ if [ "$RUNTIME_MODE" == "upgradeOperatorStatus" ]; then
         printf "\n"
         echo "${YELLOW_TEXT}[NEXT ACTION]${RESET_TEXT}: "
         CUR_DIR=$(realpath "$(dirname "${BASH_SOURCE[0]}")")
+
+        # Source messages.sh for EDB migration messaging
+        source "$CUR_DIR/helper/messages.sh"
+        source "$CUR_DIR/helper/edb-to-cnpg-migration/cp4a-migrate-edb-to-cnpg.sh"
+
+        # Check if EDB PostgreSQL is detected and also if the EDB instance still found is postgres-cp4ba
+        #Only if those two conditions matched should we then validate if the EDB to CNPG migration completed and where it failed
+        # If those conditions are not met, that means the validation either completed or is not required in the specific upgrade scenario
+
+        if is_edb_detected "$CP4BA_SERVICES_NS"; then
+            # Only proceed with migration check if postgres-cp4ba instance is detected
+            # This variable is set in the is_edb_detected function
+            if [[ "$CP4BA_EDB_INSTANCE_DETECTED" == "true" ]]; then
+                # Validate EDB to CNPG migration status
+                # Function displays migration status and retry steps if incomplete
+                # Returns 0 if no EDB detected or migration complete, 1 if incomplete
+                if ! validate_edb_migration_completed "$CP4BA_SERVICES_NS" "$cp4ba_original_csv_ver_for_upgrade_script" "$CP4BA_CSV_VERSION"; then
+                    exit 1
+                fi
+            fi
+        fi
+
+        printf "\n"
+        echo "${YELLOW_TEXT}[NEXT ACTION]${RESET_TEXT}: "
         
         if [[ ! ("$cp4ba_original_csv_ver_for_upgrade_script" == "24.0."*) ]]; then
             echo "${YELLOW_TEXT}* Run the script in [upgradeDeployment] mode to upgrade the CP4BA deployment when upgrade CP4BA to $CP4BA_RELEASE_BASE.${RESET_TEXT}"
@@ -12189,6 +12482,31 @@ if [ "$RUNTIME_MODE" == "upgradeDeployment" ]; then
         exit 1
     fi
 
+    ############## Start - Validate EDB to CNPG Migration Completion ##############
+    # Before proceeding with upgradeDeployment, validate that EDB to CNPG migration
+    # has been completed if EDB was detected. This ensures data integrity and prevents
+    # deployment issues due to incomplete migration.
+    info "Checking if EDB to CNPG migration is required and completed..."
+
+
+    # Check if EDB PostgreSQL is detected and also if the EDB instance still found is postgres-cp4ba
+    #Only if those two conditions matched should we then validate if the EDB to CNPG migration completed and where it failed
+    # If those conditions are not met, that means the validation either completed or is not required in the specific upgrade scenario
+
+    if is_edb_detected "$CP4BA_SERVICES_NS"; then
+        # Only proceed with migration check if postgres-cp4ba instance is detected
+        # This variable is set in the is_edb_detected function
+        if [[ "$CP4BA_EDB_INSTANCE_DETECTED" == "true" ]]; then
+            # Validate EDB to CNPG migration status
+            # Function displays migration status and retry steps if incomplete
+            # Returns 0 if no EDB detected or migration complete, 1 if incomplete
+            if ! validate_edb_migration_completed "$CP4BA_SERVICES_NS" "$cp4ba_original_csv_ver_for_upgrade_script" "$CP4BA_CSV_VERSION"; then
+                exit 1
+            fi
+        fi
+    fi
+
+    ############## End - Validate EDB to CNPG Migration Completion ##############
 
     if [[ $SEPARATE_OPERAND_FLAG == "Yes" ]]; then
         source ${CUR_DIR}/helper/upgrade/upgrade_merge_yaml.sh $CP4BA_SERVICES_NS
@@ -12485,6 +12803,10 @@ if [[ "$RUNTIME_MODE" == "upgradeDeploymentStatus" ]]; then
     # Check whether the CP4BA is separation of operators and operands.
     check_cp4ba_separate_operand $TARGET_PROJECT_NAME
 
+    # Source messages.sh for EDB migration messaging
+    source "$CUR_DIR/helper/messages.sh"
+    source "$CUR_DIR/helper/edb-to-cnpg-migration/cp4a-migrate-edb-to-cnpg.sh"
+
     cp4a_operator_csv_name_target_ns=$(${CLI_CMD} get csv -n $TARGET_PROJECT_NAME --no-headers --ignore-not-found | grep "IBM Cloud Pak for Business Automation" | awk '{print $1}')
     cp4a_operator_csv_name_allnamespace_ns=$(${CLI_CMD} get csv -n $ALL_NAMESPACE_NAME --no-headers --ignore-not-found | grep "IBM Cloud Pak for Business Automation" | awk '{print $1}')
 
@@ -12520,6 +12842,27 @@ if [[ "$RUNTIME_MODE" == "upgradeDeploymentStatus" ]]; then
             tmp_csv_val=$(${CLI_CMD} get configmap ibm-cp4ba-content-shared-info -n $CP4BA_SERVICES_NS -o jsonpath='{.data.cp4ba_original_csv_ver_for_upgrade_script}')
             if [[ ! -z $tmp_csv_val ]]; then
                 cp4ba_original_csv_ver_for_upgrade_script=$tmp_csv_val
+            fi
+        fi
+    fi
+
+    # Source messages.sh for EDB migration messaging
+    source "$CUR_DIR/helper/messages.sh"
+    source "$CUR_DIR/helper/edb-to-cnpg-migration/cp4a-migrate-edb-to-cnpg.sh"
+
+    # Check if EDB PostgreSQL is detected and also if the EDB instance still found is postgres-cp4ba
+    #Only if those two conditions matched should we then validate if the EDB to CNPG migration completed and where it failed
+    # If those conditions are not met, that means the validation either completed or is not required in the specific upgrade scenario
+
+    if is_edb_detected "$CP4BA_SERVICES_NS"; then
+        # Only proceed with migration check if postgres-cp4ba instance is detected
+        # This variable is set in the is_edb_detected function
+        if [[ "$CP4BA_EDB_INSTANCE_DETECTED" == "true" ]]; then
+            # Validate EDB to CNPG migration status
+            # Function displays migration status and retry steps if incomplete
+            # Returns 0 if no EDB detected or migration complete, 1 if incomplete
+            if ! validate_edb_migration_completed "$CP4BA_SERVICES_NS" "$cp4ba_original_csv_ver_for_upgrade_script" "$CP4BA_CSV_VERSION"; then
+                exit 1
             fi
         fi
     fi
@@ -12673,12 +13016,45 @@ if [[ "$RUNTIME_MODE" == "upgradeDeploymentStatus" ]]; then
     OPERATOR_RECONCILE_COUNT=0
     operator_deployment_name=""
     operator_pod_name=""
+    content_operator_pod_name=""
+    content_reconcile_count=0
 
     if [[ "$top_level_cr_kind" == "content" ]]; then
         operator_deployment_name="ibm-content-operator"
     else
         operator_deployment_name="ibm-cp4a-operator"
     fi
+
+    ################## Start - Apply CPFS 4.19.2 operandConfig WORKAROUND ####################
+    # WORKAROUND: https://jsw.ibm.com/browse/DBACLD-251141
+    # Applied once at the start of upgradeDeploymentStatus to unblock zenService if it is stuck
+    # at 71% due to the common-service-db PostgreSQL primary update failing with switchover.
+    # Patching operandConfig here ensures the fix is in place before validate_zen_upgrade_status
+    # begins monitoring. Remove once the CPFS team ships an official fix.
+    if [[ "$CP4BA_OPERATOR_NS" == "$CP4BA_SERVICES_NS" ]]; then
+        cpfs_services_ns="$CP4BA_SERVICES_NS"
+    else
+        cpfs_services_ns="ibm-common-services"
+    fi
+    info "Applying CPFS 4.19.2 workaround: patching operandConfig 'common-service' in namespace \"$cpfs_services_ns\""
+    if ${CLI_CMD} get operandconfig common-service -n "$cpfs_services_ns" --no-headers --ignore-not-found >&3 2>&3; then
+        _cpfs_patched=$(${CLI_CMD} get operandconfig common-service -n "$cpfs_services_ns" -o yaml | \
+          ${YQ_CMD} '(.spec.services[] | select(.resources) | .resources[] | select(.apiVersion == "pg.ibm.com/v1" and .kind == "Cluster" and .name == "common-service-db") | .data.spec.primaryUpdateMethod) = "restart"')
+        if [[ -n "$_cpfs_patched" ]]; then
+            echo "$_cpfs_patched" | ${CLI_CMD} apply -f - >&3 2>&3
+            if [[ $? -eq 0 ]]; then
+                success "Successfully applied CPFS 4.19.2 workaround to operandConfig 'common-service' in namespace \"$cpfs_services_ns\""
+            else
+                warning "Failed to patch operandConfig 'common-service' in namespace \"$cpfs_services_ns\" — apply the following command manually:"
+                echo "  ${CLI_CMD} get operandconfig common-service -n $cpfs_services_ns -o yaml | ${YQ_CMD} '(.spec.services[] | select(.resources) | .resources[] | select(.apiVersion == \"pg.ibm.com/v1\" and .kind == \"Cluster\" and .name == \"common-service-db\") | .data.spec.primaryUpdateMethod) = \"restart\"' | ${CLI_CMD} apply -f -"
+            fi
+        else
+            warning "Could not read operandConfig 'common-service' from namespace \"$cpfs_services_ns\" — skipping CPFS 4.19.2 workaround."
+        fi
+    else
+        info "operandConfig 'common-service' not found in namespace \"$cpfs_services_ns\" — skipping CPFS 4.19.2 workaround."
+    fi
+    ################## End - Apply CPFS 4.19.2 operandConfig WORKAROUND ####################
 
     # check for zenStatus and currentverison for zen only if the deployment is NOT SaaS.
     # If the deployment is SaaS we can skip the Zen related checks
@@ -12692,6 +13068,28 @@ if [[ "$RUNTIME_MODE" == "upgradeDeploymentStatus" ]]; then
     # This will maintain the same behavior but also allow operators to be scaled up when the deployment is SaaS and there is no Zen
     startup_operator $TARGET_PROJECT_NAME "silent"
 
+    # Read the ConfigMap directly here — wfps_migration_pending variable is not yet set at this
+    # point in the script (it is set later in the restore block after check_if_all_components_are_ready).
+    _wfps_bounce_needed=$(${CLI_CMD} get configmap wfps-edb-cnpg-migration-state \
+        -n "$CP4BA_SERVICES_NS" \
+        -o jsonpath='{.data.migration-pending}' 2>/dev/null || echo "")
+    if [[ "$_wfps_bounce_needed" == "true" ]]; then
+        # Ensure any old EDB cluster object is removed (DBACLD-276710)
+        _wfps_clusters=$(${CLI_CMD} get wfpsruntimes.icp4a.ibm.com -n "$CP4BA_SERVICES_NS" --no-headers -o custom-columns=":metadata.name" 2>/dev/null || echo "")
+        for _wfps_c in $_wfps_clusters; do
+            ${CLI_CMD} delete cluster.postgresql.k8s.enterprisedb.io "${_wfps_c}-postgre" -n "$CP4BA_SERVICES_NS" --ignore-not-found >/dev/null 2>&1 || true
+        done
+
+        wfps_op_pod=$(${CLI_CMD} get pod -n "$TARGET_PROJECT_NAME" \
+            --no-headers --ignore-not-found 2>/dev/null \
+            | awk '{print $1}' | grep "^ibm-cp4a-wfps-operator-" | head -n 1 || true)
+        if [[ -n "$wfps_op_pod" ]]; then
+            info "Bouncing WfPS operator pod ($wfps_op_pod) so it reconciles with current zen state..."
+            ${CLI_CMD} delete pod "$wfps_op_pod" -n "$TARGET_PROJECT_NAME" --wait=false >/dev/null 2>&1 || true
+            info "WfPS operator pod deleted — it will restart automatically."
+        fi
+    fi
+    unset _wfps_bounce_needed
 
     # Patch strimzi podset if required with timeout
     if [[ $strimzi_patched == "false" ]]; then
@@ -12785,22 +13183,102 @@ if [[ "$RUNTIME_MODE" == "upgradeDeploymentStatus" ]]; then
         CP4BA_COMPONENT_STATUS_VALUES=()
 
         # Check operator reconcile count until it reaches 2 once, then stop checking. We check for 2 because we are looking for the number of log files generated
-        # More than 1 log file means the top level operator has reconciled at least once
+        # More than 1 log file means the top level operator has reconciled at least once.
+        # For ICP4ACluster deployments that also have a Content CR, BOTH the parent
+        # (ibm-cp4a-operator) AND the child (ibm-content-operator) must reach >= 2 reconciles
+        # before the flag is released. This prevents stale pre-upgrade "Ready" status values
+        # from leaking through as "Done" before the child operator has written "Upgrading" to
+        # .status.components.* fields (e.g. navigator, graphql, cds).
         if [[ "$RECONCILE_SEEN_FLAG" == "false" ]]; then
             operator_pod_name=$(${CLI_CMD} get pods -n "$CP4BA_OPERATOR_NS" -l name="$operator_deployment_name" --no-headers --ignore-not-found 2>/dev/null | awk 'NR==1{print $1}')
             if [[ -n "$operator_pod_name" ]]; then
                 if get_cp4ba_operator_reconcile_count "$CP4BA_OPERATOR_NS" "$operator_pod_name" "$top_level_cr_kind" "$top_level_cr_name"; then
                     if [[ "$OPERATOR_RECONCILE_COUNT" -ge 2 ]]; then
-                        RECONCILE_SEEN_FLAG=true
+                        # Parent operator has reconciled >= 2 times.
+                        # For ICP4ACluster deployments with a content CR, also wait for the
+                        # child ibm-content-operator to complete >= 1 reconcile before releasing
+                        # the flag. One reconcile is sufficient to guarantee the child has had a
+                        # chance to write "Upgrading" to .status.components.* fields
+                        # (e.g. navigator, graphql, cds). Requiring only 1 avoids an indefinite
+                        # wait if the child operator is slow to produce its second artifact log.
+                        if [[ "$top_level_cr_kind" == "icp4acluster" && -n "$content_cr_name" ]]; then
+                            content_operator_pod_name=$(${CLI_CMD} get pods -n "$CP4BA_OPERATOR_NS" -l name="ibm-content-operator" --no-headers --ignore-not-found 2>/dev/null | awk 'NR==1{print $1}')
+                            if [[ -n "$content_operator_pod_name" ]]; then
+                                content_reconcile_count=0
+                                if get_cp4ba_operator_reconcile_count "$CP4BA_OPERATOR_NS" "$content_operator_pod_name" "content" "$content_cr_name"; then
+                                    content_reconcile_count="$OPERATOR_RECONCILE_COUNT"
+                                fi
+                                if [[ "$content_reconcile_count" -ge 1 ]]; then
+                                    RECONCILE_SEEN_FLAG=true
+                                fi
+                            fi
+                            # If content operator pod not found yet, keep flag false and retry next iteration
+                        else
+                            RECONCILE_SEEN_FLAG=true
+                        fi
                     fi
                 fi
-            else
-                RECONCILE_SEEN_FLAG=true
             fi
+            # If operator pod not found yet (still starting up), keep flag false and retry next iteration
         fi
 
+        ############## Start - WfPS EDB to CNPG Restore Integration ##############
+        # Run the restore check every monitoring loop iteration, not just after all components are
+        # Done. WfPS Deployment stays "In Progress" until it has data in the CNPG cluster, so
+        # gating the restore behind check_if_all_components_are_ready creates a deadlock:
+        #   WfPS needs restore → restore needs all-Done → all-Done needs WfPS ready.
+        # Running the restore here (before the all-ready check) breaks that cycle:
+        #   CNPG cluster becomes ready → restore runs → WfPS starts → WfPS becomes Done → all-Done.
+        # The wfps_restore_done flag ensures the restore only runs once per script invocation.
+        if [[ "${wfps_restore_done:-false}" != "true" ]]; then
+            wfps_migration_pending=$(${CLI_CMD} get configmap wfps-edb-cnpg-migration-state \
+                -n "$CP4BA_SERVICES_NS" \
+                -o jsonpath='{.data.migration-pending}' 2>/dev/null || echo "")
+            if [[ "$wfps_migration_pending" == "true" ]]; then
+                wfps_backup_dir=$(${CLI_CMD} get configmap wfps-edb-cnpg-migration-state \
+                    -n "$CP4BA_SERVICES_NS" \
+                    -o jsonpath='{.data.backup-directory}' 2>/dev/null || echo "/tmp/wfps_migration_backup")
+
+                # Discover the CNPG cluster and check readyInstances — non-blocking, checked
+                # each monitoring loop pass (every REFRESH_INTERVAL seconds).
+                wfps_cnpg_cluster=$(${CLI_CMD} get clusters.pg.ibm.com -n "$CP4BA_SERVICES_NS" \
+                    --no-headers --ignore-not-found 2>/dev/null \
+                    | awk '{print $1}' | grep -E -- "-postgre$" | grep -v "^postgres-cp4ba$" | head -n 1 || true)
+
+                if [[ -n "$wfps_cnpg_cluster" ]]; then
+                    wfps_cnpg_ready_instances=$(${CLI_CMD} get clusters.pg.ibm.com "$wfps_cnpg_cluster" \
+                        -n "$CP4BA_SERVICES_NS" \
+                        -o jsonpath='{.status.readyInstances}' 2>/dev/null || echo "0")
+
+                    if [[ "${wfps_cnpg_ready_instances:-0}" -ge 1 ]]; then
+                        info "WfPS IBM PG cluster '$wfps_cnpg_cluster' is ready (readyInstances=${wfps_cnpg_ready_instances}). Running EDB→CNPG restore..."
+                        printf "\n"
+                        if bash "${CUR_DIR}/wfps-migrate-edb-to-cnpg.sh" -m restore -n "$CP4BA_SERVICES_NS" -d "$wfps_backup_dir"; then
+                            success "WfPS EDB restore completed successfully."
+                            # Clear the migration-pending flag so re-runs of upgradeDeploymentStatus
+                            # don't trigger a second restore
+                            ${CLI_CMD} patch configmap wfps-edb-cnpg-migration-state \
+                                -n "$CP4BA_SERVICES_NS" \
+                                --type merge \
+                                -p '{"data":{"migration-pending":"false"}}' >/dev/null 2>&1 || true
+                            wfps_restore_done=true
+                        else
+                            warning "WfPS EDB restore encountered an issue. Will retry next loop or run manually:"
+                            warning "  ${CUR_DIR}/wfps-migrate-edb-to-cnpg.sh -m restore -n $CP4BA_SERVICES_NS -d $wfps_backup_dir"
+                        fi
+                        printf "\n"
+                    else
+                        info "[WfPS restore] Cluster '$wfps_cnpg_cluster' found but not yet ready (readyInstances=${wfps_cnpg_ready_instances:-0}). Will check again next loop..."
+                    fi
+                else
+                    info "[WfPS restore] CNPG cluster not yet provisioned by WfPS operator. Will check again next loop..."
+                fi
+            fi
+        fi
+        ############## End - WfPS EDB to CNPG Restore Integration ##############
         # Get and display the upgrade status
         show_cp4ba_upgrade_status
+        show_events_operator_status "$CP4BA_OPERATOR_NS"
         
         # Display manual patch steps if needed
         # This gets displayed in case the patch by the operator does not work
@@ -12811,15 +13289,174 @@ if [[ "$RUNTIME_MODE" == "upgradeDeploymentStatus" ]]; then
         fi
         
         # Check if all components are ready
-        if check_if_all_components_are_ready; then
+        # RECONCILE_SEEN_FLAG must be true first to avoid exiting on stale pre-upgrade "Done" values
+        # before the operator has written fresh "Upgrading" status to .status.components.* fields
+        if [[ "$RECONCILE_SEEN_FLAG" == "true" ]] && check_if_all_components_are_ready; then
             all_components_ready=true
             printf "\n"
             success "All components are in 'Done' status which means that all CP4BA components have been upgraded successfully!"
             printf "\n"
+
+            ############## Start - WfPS EDB to CNPG Restore Integration ##############
+            # Gate: check the wfps-edb-cnpg-migration-state ConfigMap (created by run_wfps_edb_backup
+            # during upgradeOperator). Using a ConfigMap instead of /tmp ensures the restore gate
+            # survives reboots and works even if upgradeDeploymentStatus runs on a different machine.
+            wfps_migration_pending=$(${CLI_CMD} get configmap wfps-edb-cnpg-migration-state \
+                -n "$CP4BA_SERVICES_NS" \
+                -o jsonpath='{.data.migration-pending}' 2>/dev/null || echo "")
+
+            # IBM PG operator reprovisioning guard:
+            # For IBM PG → IBM PG upgrades, run_wfps_edb_backup sets migration-pending="false"
+            # because no EDB→CNPG schema migration is needed. However the IBM PG operator can
+            # delete and reprovision the WfPS PVC during its own CSV upgrade. If that happens
+            # after the backup was taken, the PVC creationTimestamp will be newer than the
+            # wfpsdb.dump file on disk. Detect this and override migration-pending so the
+            # restore block below runs and recovers the data.
+            if [[ "$wfps_migration_pending" != "true" ]]; then
+                _wfps_backup_dir=$(${CLI_CMD} get configmap wfps-edb-cnpg-migration-state \
+                    -n "$CP4BA_SERVICES_NS" \
+                    -o jsonpath='{.data.backup-directory}' 2>/dev/null || echo "/tmp/wfps_migration_backup")
+                if [[ -f "${_wfps_backup_dir}/wfpsdb.dump" ]]; then
+                    _wfps_cnpg_cluster=$(${CLI_CMD} get clusters.pg.ibm.com -n "$CP4BA_SERVICES_NS" \
+                        --no-headers --ignore-not-found 2>/dev/null \
+                        | awk '{print $1}' | grep -E -- "-postgre$" | grep -v "^postgres-cp4ba$" | head -n 1 || true)
+                    if [[ -n "$_wfps_cnpg_cluster" ]]; then
+                        _wfps_pvc_name=$(${CLI_CMD} get pvc -n "$CP4BA_SERVICES_NS" --no-headers \
+                            2>/dev/null | grep "^${_wfps_cnpg_cluster}-1" | awk '{print $1}' || true)
+                        if [[ -n "$_wfps_pvc_name" ]]; then
+                            _wfps_pvc_created=$(${CLI_CMD} get pvc "$_wfps_pvc_name" -n "$CP4BA_SERVICES_NS" \
+                                -o jsonpath='{.metadata.creationTimestamp}' 2>/dev/null || echo "")
+                            _wfps_backup_mtime=$(stat -c %Y "${_wfps_backup_dir}/wfpsdb.dump" 2>/dev/null \
+                                || stat -f %m "${_wfps_backup_dir}/wfpsdb.dump" 2>/dev/null || echo "0")
+                            _wfps_pvc_epoch=$(date -d "$_wfps_pvc_created" +%s 2>/dev/null \
+                                || date -j -f "%Y-%m-%dT%H:%M:%SZ" "$_wfps_pvc_created" +%s 2>/dev/null || echo "0")
+                            if [[ "$_wfps_pvc_epoch" -gt "$_wfps_backup_mtime" ]]; then
+                                info "[WfPS restore] PVC '$_wfps_pvc_name' was recreated after backup — IBM PG operator reprovisioned the cluster. Overriding migration-pending to trigger restore."
+                                ${CLI_CMD} patch configmap wfps-edb-cnpg-migration-state \
+                                    -n "$CP4BA_SERVICES_NS" \
+                                    --type merge \
+                                    -p '{"data":{"migration-pending":"true"}}' >/dev/null 2>&1 || true
+                                wfps_migration_pending="true"
+                            fi
+                        fi
+                    fi
+                fi
+                unset _wfps_backup_dir _wfps_cnpg_cluster _wfps_pvc_name _wfps_pvc_created _wfps_backup_mtime _wfps_pvc_epoch
+            fi
+
+            if [[ "$wfps_migration_pending" == "true" ]]; then
+                wfps_backup_dir=$(${CLI_CMD} get configmap wfps-edb-cnpg-migration-state \
+                    -n "$CP4BA_SERVICES_NS" \
+                    -o jsonpath='{.data.backup-directory}' 2>/dev/null || echo "/tmp/wfps_migration_backup")
+
+                # Single wait loop: wait for the CNPG cluster object to appear AND for it to have
+                # readyInstances >= 1. The cluster object may not exist yet right after the operator
+                # bounce — the operator needs time to reconcile and provision it.
+                # Max wait: 20 minutes (same budget as before, now covering both appearance + readiness).
+                wfps_restore_max_wait=1200   # 20 minutes
+                wfps_restore_interval=30
+                wfps_restore_elapsed=0
+                wfps_pg_ready=false
+                wfps_cnpg_cluster=""
+                wfps_cnpg_ready_instances=0
+                _wfps_cleaned_unowned_svc=false
+                info "Waiting for WfPS IBM CloudNativePG cluster to be provisioned and ready in namespace '$CP4BA_SERVICES_NS'..."
+                while [[ $wfps_restore_elapsed -lt $wfps_restore_max_wait ]]; do
+                    # Step 1: discover the cluster object (may not exist right after operator bounce)
+                    wfps_cnpg_cluster=$(${CLI_CMD} get clusters.pg.ibm.com -n "$CP4BA_SERVICES_NS" \
+                        --no-headers --ignore-not-found 2>/dev/null \
+                        | awk '{print $1}' | grep -E -- "-postgre$" | grep -v "^postgres-cp4ba$" | head -n 1 || true)
+
+                    if [[ -n "$wfps_cnpg_cluster" ]]; then
+                        # Self-healing: if CNPG is stuck refusing to reconcile unowned leftover services, clean them up and reset the cluster once
+                        _wfps_cnpg_phase=$(${CLI_CMD} get clusters.pg.ibm.com "$wfps_cnpg_cluster" \
+                            -n "$CP4BA_SERVICES_NS" \
+                            -o jsonpath='{.status.phase}' 2>/dev/null || echo "")
+                        _wfps_cnpg_reason=$(${CLI_CMD} get clusters.pg.ibm.com "$wfps_cnpg_cluster" \
+                            -n "$CP4BA_SERVICES_NS" \
+                            -o jsonpath='{.status.phaseReason}' 2>/dev/null || echo "")
+
+                        # Proactively ensure old EDB cluster CR is deleted
+                        ${CLI_CMD} delete cluster.postgresql.k8s.enterprisedb.io "$wfps_cnpg_cluster" -n "$CP4BA_SERVICES_NS" --ignore-not-found >/dev/null 2>&1 || true
+
+                        if [[ "$_wfps_cleaned_unowned_svc" == "false" && $wfps_restore_elapsed -ge 60 ]]; then
+                            _wfps_pvc_exists=$(${CLI_CMD} get pvc "${wfps_cnpg_cluster}-1" -n "$CP4BA_SERVICES_NS" --no-headers 2>/dev/null | awk '{print $1}' || echo "")
+                            if [[ -z "$_wfps_pvc_exists" || "$_wfps_cnpg_phase" == *"Unable"* || "$_wfps_cnpg_reason" == *"not owned"* || $wfps_restore_elapsed -ge 120 ]]; then
+                                info "[WfPS restore] Detected stuck PostgreSQL cluster state (phase: '$_wfps_cnpg_phase', reason: '$_wfps_cnpg_reason'). Auto-recovering: deleting old EDB cluster, leftover services, stuck jobs, and resetting cluster '$wfps_cnpg_cluster'..."
+                                ${CLI_CMD} delete cluster.postgresql.k8s.enterprisedb.io "$wfps_cnpg_cluster" -n "$CP4BA_SERVICES_NS" --ignore-not-found >/dev/null 2>&1 || true
+                                ${CLI_CMD} delete job "${wfps_cnpg_cluster}-1-initdb" -n "$CP4BA_SERVICES_NS" --ignore-not-found >/dev/null 2>&1 || true
+                                ${CLI_CMD} delete svc "${wfps_cnpg_cluster}-r" "${wfps_cnpg_cluster}-rw" "${wfps_cnpg_cluster}-ro" "${wfps_cnpg_cluster}-any" -n "$CP4BA_SERVICES_NS" --ignore-not-found >/dev/null 2>&1 || true
+                                ${CLI_CMD} delete clusters.pg.ibm.com "$wfps_cnpg_cluster" -n "$CP4BA_SERVICES_NS" --ignore-not-found >/dev/null 2>&1 || true
+                                _wfps_cleaned_unowned_svc=true
+                                sleep 10
+                                continue
+                            fi
+                        fi
+
+                        # Step 2: cluster object exists — check readyInstances.
+                        # Use .status.readyInstances — the authoritative readiness field used by
+                        # the WfPS operator itself (clusters.go) to decide when the PG cluster
+                        # is accepting connections.
+                        wfps_cnpg_ready_instances=$(${CLI_CMD} get clusters.pg.ibm.com "$wfps_cnpg_cluster" \
+                            -n "$CP4BA_SERVICES_NS" \
+                            -o jsonpath='{.status.readyInstances}' 2>/dev/null || echo "0")
+
+                        if [[ "${wfps_cnpg_ready_instances:-0}" -ge 1 ]]; then
+                            wfps_pg_ready=true
+                            break
+                        fi
+                        wfps_restore_remaining=$((wfps_restore_max_wait - wfps_restore_elapsed))
+                        info "[WfPS restore] Cluster '$wfps_cnpg_cluster' found, waiting for readyInstances >= 1 (currently ${wfps_cnpg_ready_instances:-0}). (${wfps_restore_elapsed}s elapsed, ${wfps_restore_remaining}s remaining)"
+                    else
+                        wfps_restore_remaining=$((wfps_restore_max_wait - wfps_restore_elapsed))
+                        info "[WfPS restore] CNPG cluster not yet provisioned by WfPS operator. Waiting... (${wfps_restore_elapsed}s elapsed, ${wfps_restore_remaining}s remaining)"
+                    fi
+
+                    sleep $wfps_restore_interval
+                    wfps_restore_elapsed=$((wfps_restore_elapsed + wfps_restore_interval))
+                done
+
+                if [[ "$wfps_pg_ready" == "true" ]]; then
+                    info "WfPS IBM PG cluster '$wfps_cnpg_cluster' is ready (readyInstances=${wfps_cnpg_ready_instances}). Running restore..."
+                    printf "\n"
+                    if bash "${CUR_DIR}/wfps-migrate-edb-to-cnpg.sh" -m restore -n "$CP4BA_SERVICES_NS" -d "$wfps_backup_dir"; then
+                        success "WfPS EDB restore completed successfully."
+                        # Clear the migration-pending flag so re-runs of upgradeDeploymentStatus
+                        # don't trigger a second restore
+                        ${CLI_CMD} patch configmap wfps-edb-cnpg-migration-state \
+                            -n "$CP4BA_SERVICES_NS" \
+                            --type merge \
+                            -p '{"data":{"migration-pending":"false"}}' >/dev/null 2>&1 || true
+                    else
+                        warning "WfPS EDB restore encountered an issue. Please re-run manually if needed:"
+                        warning "  ${CUR_DIR}/wfps-migrate-edb-to-cnpg.sh -m restore -n $CP4BA_SERVICES_NS -d $wfps_backup_dir"
+                    fi
+                    printf "\n"
+                else
+                    # Timed out — either cluster never appeared or never became ready.
+                    if [[ -z "$wfps_cnpg_cluster" ]]; then
+                        warning "WfPS IBM PG cluster was not provisioned within 20 minutes."
+                        warning "The WfPS operator may still be starting up. Once the cluster exists, run restore manually:"
+                    else
+                        warning "WfPS IBM PG cluster '$wfps_cnpg_cluster' did not reach readyInstances >= 1 within 20 minutes."
+                        warning "Once the cluster is healthy, run restore manually:"
+                    fi
+                    warning "  ${CUR_DIR}/wfps-migrate-edb-to-cnpg.sh -m restore -n $CP4BA_SERVICES_NS -d $wfps_backup_dir"
+                fi
+            fi
+            ############## End - WfPS EDB to CNPG Restore Integration ##############
+
             echo "======================================================================================================="
             success "${GREEN_TEXT}The upgrade to CP4BA $CP4BA_RELEASE_BASE $CP4BA_PATCH_VERSION is complete.${RESET_TEXT}"
             echo "======================================================================================================="
             printf "\n"
+                    # Reset EDB-CNPG migration ConfigMap validity flag to false after successful upgrade
+            if ${CLI_CMD} get configmap ${EDB_CNPG_MIGRATION_CM_NAME} -n $CP4BA_SERVICES_NS >/dev/null 2>&1; then
+                #info "Resetting EDB-CNPG migration ConfigMap validity flag to 'false' after successful upgrade..."
+                ${CLI_CMD} patch configmap ${EDB_CNPG_MIGRATION_CM_NAME} -n $CP4BA_SERVICES_NS \
+                    --type merge \
+                    -p '{"data":{"cm-valid":"false"}}' >/dev/null 2>&1 || true
+            fi
             exit 0
         fi
         
@@ -12997,4 +13634,5 @@ if [ "$RUNTIME_MODE" == "upgradePostconfig" ]; then
     fi
     success "Completed to execute script for post CP4BA upgrade"
 fi
+
 
