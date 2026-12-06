@@ -42,13 +42,13 @@ function select_deployment_type(){
         printf '%b\n' "\x1B[1mWhat type of deployment is being performed?\x1B[0m"
 
         COLUMNS=12
-        options=("Starter" "Production")
+        options=("Starter (Deprecated)" "Production")
         if [ -z "$existing_deployment_type" ]; then
             PS3='Enter a valid option [1 to 2]: '
             select opt in "${options[@]}"
             do
                 case $opt in
-                    "Starter")
+                    "Starter (Deprecated)")
                         DEPLOYMENT_TYPE="starter"
                         break
                         ;;

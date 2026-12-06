@@ -19,8 +19,8 @@ metadata:
 spec:
   instances: <INSTANCES>
   
-  # IBM PostgreSQL 16 image v1.28.8
-  imageName: icr.io/cpopen/ibm-pg/ibm-pg-16:16.15-v28.4.8@sha256:38837d767e8f2fb90d87d192f603ff4d078803107b21a01bd8f503cb3c68ba94
+  # IBM PostgreSQL 16 image v1.28.11
+  imageName: icr.io/cpopen/ibm-pg/ibm-pg-16:16.15-v28.4.11@sha256:b997cf29c77c5e8600beb42945dcdbe87cb929c6c6cde94fb9b25e0fc9027f0d
   
   postgresql:
     parameters:

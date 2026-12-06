@@ -1,0 +1,87 @@
+###############################################################################
+#
+# Licensed Materials - Property of IBM
+#
+# (C) Copyright IBM Corp. 2024. All Rights Reserved.
+#
+# US Government Users Restricted Rights - Use, duplication or
+# disclosure restricted by GSA ADP Schedule Contract with IBM Corp.
+#
+###############################################################################
+#
+# PREREQUISITE — must be applied by a cluster administrator BEFORE running
+# cp4a-deployment.sh in [upgradeOperator] mode when the CP4BA deployment
+# includes any of the following components:
+#
+#   - Business Automation Insights (BAI)
+#   - Workflow Process Service (WfPS)
+#   - Decisions (ODM)
+#   - Exposed Kafka Services (kafka)
+#
+# These components depend on the IBM Events Operator.  Upgrading from
+# Events Operator v5.2.1 to v7.x requires a CRD conversion job that runs
+# under a dedicated ServiceAccount (ibm-events-v1-conversion).  The
+# ClusterRole and ClusterRoleBinding below grant that ServiceAccount the
+# minimum permissions required to perform the conversion.
+#
+# HOW TO APPLY
+# ------------
+# 1. Replace <EO_NAMESPACE> with the namespace where the IBM Events Operator
+#    is installed (the same namespace as the ibm-events-operator Subscription).
+#
+# 2. Apply as a cluster administrator:
+#      oc apply -f ibm-events-v1-conversion-rbac.yaml
+#    or
+#      kubectl apply -f ibm-events-v1-conversion-rbac.yaml
+#
+# 3. Re-run cp4a-deployment.sh -m upgradeOperator once the RBAC is in place.
+#
+###############################################################################
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ibm-events-v1-conversion
+rules:
+  - apiGroups: [apiextensions.k8s.io]
+    resources: [customresourcedefinitions, customresourcedefinitions/status]
+    resourceNames:
+      - kafkas.ibmevents.ibm.com
+      - kafkanodepools.ibmevents.ibm.com
+      - kafkaconnects.ibmevents.ibm.com
+      - kafkaconnectors.ibmevents.ibm.com
+      - kafkabridges.ibmevents.ibm.com
+      - kafkamirrormaker2s.ibmevents.ibm.com
+      - kafkarebalances.ibmevents.ibm.com
+      - kafkatopics.ibmevents.ibm.com
+      - kafkausers.ibmevents.ibm.com
+      - strimzipodsets.core.ibmevents.ibm.com
+    verbs: [get, list, patch, update]
+  - apiGroups: [ibmevents.ibm.com]
+    resources:
+      - kafkas
+      - kafkanodepools
+      - kafkaconnects
+      - kafkaconnectors
+      - kafkabridges
+      - kafkamirrormaker2s
+      - kafkarebalances
+      - kafkatopics
+      - kafkausers
+    verbs: [get, list, update]
+  - apiGroups: [core.ibmevents.ibm.com]
+    resources: [strimzipodsets]
+    verbs: [get, list, update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: ibm-events-v1-conversion
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: ibm-events-v1-conversion
+subjects:
+  - kind: ServiceAccount
+    name: ibm-events-v1-conversion
+    namespace: <EO_NAMESPACE>    # Replace with the IBM Events Operator namespace

@@ -1906,59 +1906,71 @@ function check_property_file(){
         fi
     fi
 
-    # Check keystorePassword in ibm-fncm-secret and ibm-ban-secret must exceed 16 characters when fips enabled.
+    # Check keystorePassword minimum length requirements.
+    # DBACLD-252475: Unconditional minimum of 6 characters enforced by Java keytool (PKCS12/JDK17, RFC 7292).
+    #                A password shorter than 6 characters causes every keytool cert import to fail, leaving an
+    #                empty SSL truststore and putting the entire Content stack into CrashLoopBackOff.
+    # Pre-existing:  When FIPS is enabled the minimum is raised to 16 characters.
     fips_flag="$(prop_user_profile_property_file CP4BA.ENABLE_FIPS)"
     fips_flag=$(sed -e 's/^"//' -e 's/"$//' <<<"$fips_flag")
     fips_flag=$(echo $fips_flag | tr '[:upper:]' '[:lower:]')
 
     if [[ " ${pattern_cr_arr[@]}" =~ "workflow-runtime" || " ${pattern_cr_arr[@]}" =~ "workflow-authoring" || " ${pattern_cr_arr[@]}" =~ "workstreams" || " ${pattern_cr_arr[@]}" =~ "content" || " ${pattern_cr_arr[@]}" =~ "document_processing" || "${optional_component_cr_arr[@]}" =~ "ae_data_persistence" ]]; then
-        if [[ (! -z $fips_flag) && $fips_flag == "true" ]]; then
-            content_tmp_keystorepwd="$(prop_user_profile_property_file CONTENT.KEYSTORE_PASSWORD)"
-            if [[ ! -z $content_tmp_keystorepwd ]]; then
-                content_tmp_keystorepwd=$(sed -e 's/^"//' -e 's/"$//' <<<"$content_tmp_keystorepwd")
-                if [[ ${#content_tmp_keystorepwd} -lt 16 ]]; then
-                    fail "CONTENT.KEYSTORE_PASSWORD must exceed 16 characters when fips enabled in cp4ba_user_profile.property."
-                    error_value_tag=1
-                fi
+        content_tmp_keystorepwd="$(prop_user_profile_property_file CONTENT.KEYSTORE_PASSWORD)"
+        if [[ ! -z $content_tmp_keystorepwd ]]; then
+            content_tmp_keystorepwd=$(sed -e 's/^"//' -e 's/"$//' <<<"$content_tmp_keystorepwd")
+            # DBACLD-252475: PKCS12/JDK17 hard minimum — 6 characters.
+            if [[ (! -z $fips_flag) && $fips_flag == "true" && ${#content_tmp_keystorepwd} -lt 16 ]]; then
+                fail "CONTENT.KEYSTORE_PASSWORD must exceed 16 characters when fips enabled in cp4ba_user_profile.property."
+                error_value_tag=1
+            elif [[ ${#content_tmp_keystorepwd} -lt 6 ]]; then
+                fail "CONTENT.KEYSTORE_PASSWORD must be at least 6 characters in cp4ba_user_profile.property (Java keytool PKCS12/JDK17 minimum, RFC 7292). A shorter password causes SSL truststore creation to fail and all Content stack pods enter CrashLoopBackOff. [DBACLD-252475]"
+                error_value_tag=1
             fi
         fi
     fi
 
     if [[ " ${foundation_component_arr[@]}" =~ "BAN" ]]; then
-        if [[ (! -z $fips_flag) && $fips_flag == "true" ]]; then
-            ban_tmp_keystorepwd="$(prop_user_profile_property_file BAN.KEYSTORE_PASSWORD)"
-            if [[ ! -z $ban_tmp_keystorepwd ]]; then
-                ban_tmp_keystorepwd=$(sed -e 's/^"//' -e 's/"$//' <<<"$ban_tmp_keystorepwd")
-                if [[ ${#ban_tmp_keystorepwd} -lt 16 ]]; then
-                    fail "BAN.KEYSTORE_PASSWORD must exceed 16 characters when fips enabled in cp4ba_user_profile.property."
-                    error_value_tag=1
-                fi
+        ban_tmp_keystorepwd="$(prop_user_profile_property_file BAN.KEYSTORE_PASSWORD)"
+        if [[ ! -z $ban_tmp_keystorepwd ]]; then
+            ban_tmp_keystorepwd=$(sed -e 's/^"//' -e 's/"$//' <<<"$ban_tmp_keystorepwd")
+            # DBACLD-252475: PKCS12/JDK17 hard minimum — 6 characters.
+            if [[ (! -z $fips_flag) && $fips_flag == "true" && ${#ban_tmp_keystorepwd} -lt 16 ]]; then
+                fail "BAN.KEYSTORE_PASSWORD must exceed 16 characters when fips enabled in cp4ba_user_profile.property."
+                error_value_tag=1
+            elif [[ ${#ban_tmp_keystorepwd} -lt 6 ]]; then
+                fail "BAN.KEYSTORE_PASSWORD must be at least 6 characters in cp4ba_user_profile.property (Java keytool PKCS12/JDK17 minimum, RFC 7292). A shorter password causes SSL truststore creation to fail and all Content stack pods enter CrashLoopBackOff. [DBACLD-252475]"
+                error_value_tag=1
             fi
         fi
     fi
 
     if [[ " ${optional_component_cr_arr[@]}" =~ "iccsap" ]]; then
-        if [[ (! -z $fips_flag) && $fips_flag == "true" ]]; then
-            iccsap_tmp_keystorepwd="$(prop_user_profile_property_file ICCSAP.KEYSTORE_PASSWORD)"
-            if [[ ! -z $iccsap_tmp_keystorepwd ]]; then
-                iccsap_tmp_keystorepwd=$(sed -e 's/^"//' -e 's/"$//' <<<"$iccsap_tmp_keystorepwd")
-                if [[ ${#iccsap_tmp_keystorepwd} -lt 16 ]]; then
-                    fail "ICCSAP.KEYSTORE_PASSWORD must exceed 16 characters when fips enabled in cp4ba_user_profile.property."
-                    error_value_tag=1
-                fi
+        iccsap_tmp_keystorepwd="$(prop_user_profile_property_file ICCSAP.KEYSTORE_PASSWORD)"
+        if [[ ! -z $iccsap_tmp_keystorepwd ]]; then
+            iccsap_tmp_keystorepwd=$(sed -e 's/^"//' -e 's/"$//' <<<"$iccsap_tmp_keystorepwd")
+            # DBACLD-252475: PKCS12/JDK17 hard minimum — 6 characters.
+            if [[ (! -z $fips_flag) && $fips_flag == "true" && ${#iccsap_tmp_keystorepwd} -lt 16 ]]; then
+                fail "ICCSAP.KEYSTORE_PASSWORD must exceed 16 characters when fips enabled in cp4ba_user_profile.property."
+                error_value_tag=1
+            elif [[ ${#iccsap_tmp_keystorepwd} -lt 6 ]]; then
+                fail "ICCSAP.KEYSTORE_PASSWORD must be at least 6 characters in cp4ba_user_profile.property (Java keytool PKCS12/JDK17 minimum, RFC 7292). A shorter password causes SSL truststore creation to fail and all Content stack pods enter CrashLoopBackOff. [DBACLD-252475]"
+                error_value_tag=1
             fi
         fi
     fi
 
     if [[ " ${optional_component_cr_arr[@]}" =~ "ier" ]]; then
-        if [[ (! -z $fips_flag) && $fips_flag == "true" ]]; then
-            ier_tmp_keystorepwd="$(prop_user_profile_property_file IER.KEYSTORE_PASSWORD)"
-            if [[ ! -z $ier_tmp_keystorepwd ]]; then
-                ier_tmp_keystorepwd=$(sed -e 's/^"//' -e 's/"$//' <<<"$ier_tmp_keystorepwd")
-                if [[ ${#ier_tmp_keystorepwd} -lt 16 ]]; then
-                    fail "IER.KEYSTORE_PASSWORD must exceed 16 characters when fips enabled in cp4ba_user_profile.property."
-                    error_value_tag=1
-                fi
+        ier_tmp_keystorepwd="$(prop_user_profile_property_file IER.KEYSTORE_PASSWORD)"
+        if [[ ! -z $ier_tmp_keystorepwd ]]; then
+            ier_tmp_keystorepwd=$(sed -e 's/^"//' -e 's/"$//' <<<"$ier_tmp_keystorepwd")
+            # DBACLD-252475: PKCS12/JDK17 hard minimum — 6 characters.
+            if [[ (! -z $fips_flag) && $fips_flag == "true" && ${#ier_tmp_keystorepwd} -lt 16 ]]; then
+                fail "IER.KEYSTORE_PASSWORD must exceed 16 characters when fips enabled in cp4ba_user_profile.property."
+                error_value_tag=1
+            elif [[ ${#ier_tmp_keystorepwd} -lt 6 ]]; then
+                fail "IER.KEYSTORE_PASSWORD must be at least 6 characters in cp4ba_user_profile.property (Java keytool PKCS12/JDK17 minimum, RFC 7292). A shorter password causes SSL truststore creation to fail and all Content stack pods enter CrashLoopBackOff. [DBACLD-252475]"
+                error_value_tag=1
             fi
         fi
     fi
@@ -4069,13 +4081,13 @@ element_val.ORACLE_URL_WITHOUT_WALLET_DIRECTORY=\"(DESCRIPTION=(ADDRESS=(PROTOCO
         echo "CONTENT.LTPA_PASSWORD=\"{Base64}<Required>\"" >> ${USER_PROFILE_PROPERTY_FILE}
         echo "" >> ${USER_PROFILE_PROPERTY_FILE}
         echo "## Provide a string for keystorePassword in the ibm-fncm-secret that will be used when creating the keystore." >> ${USER_PROFILE_PROPERTY_FILE}
-        echo "## If password has special characters then Base64 encoded with {Base64} prefix, otherwise use plain text. (NOTES: CONTENT.KEYSTORE_PASSWORD must exceed 16 characters when fips enabled.)" >> ${USER_PROFILE_PROPERTY_FILE}
+        echo "## If password has special characters then Base64 encoded with {Base64} prefix, otherwise use plain text. (NOTES: minimum 6 characters required by Java keytool PKCS12/JDK17 [DBACLD-252475]; must exceed 16 characters when fips enabled.)" >> ${USER_PROFILE_PROPERTY_FILE}
         echo "CONTENT.KEYSTORE_PASSWORD=\"{Base64}<Required>\"" >> ${USER_PROFILE_PROPERTY_FILE}
         echo "" >> ${USER_PROFILE_PROPERTY_FILE}
         # If select ICCSAP, add keystorePassword
         if [[ " ${optional_component_cr_arr[@]} " =~ "iccsap" ]]; then
             echo "## Provide a string for keystorePassword in the ibm-iccsap-secret that will be used when creating the keystore." >> ${USER_PROFILE_PROPERTY_FILE}
-            echo "## If password has special characters then Base64 encoded with {Base64} prefix, otherwise use plain text. (NOTES: ICCSAP.KEYSTORE_PASSWORD must exceed 16 characters when fips enabled.)" >> ${USER_PROFILE_PROPERTY_FILE}
+            echo "## If password has special characters then Base64 encoded with {Base64} prefix, otherwise use plain text. (NOTES: minimum 6 characters required by Java keytool PKCS12/JDK17 [DBACLD-252475]; must exceed 16 characters when fips enabled.)" >> ${USER_PROFILE_PROPERTY_FILE}
             echo "ICCSAP.KEYSTORE_PASSWORD=\"{Base64}<Required>\"" >> ${USER_PROFILE_PROPERTY_FILE}
             echo "" >> ${USER_PROFILE_PROPERTY_FILE}
         fi
@@ -4093,7 +4105,7 @@ element_val.ORACLE_URL_WITHOUT_WALLET_DIRECTORY=\"(DESCRIPTION=(ADDRESS=(PROTOCO
         # if select IER
         if [[ " ${optional_component_cr_arr[@]} " =~ "ier" ]]; then
             echo "## Provide a string for keystorePassword in the ibm-ier-secret that will be used when creating the keystore." >> ${USER_PROFILE_PROPERTY_FILE}
-            echo "## If password has special characters then Base64 encoded with {Base64} prefix, otherwise use plain text. (NOTES: IER.KEYSTORE_PASSWORD must exceed 16 characters when fips enabled.)" >> ${USER_PROFILE_PROPERTY_FILE}
+            echo "## If password has special characters then Base64 encoded with {Base64} prefix, otherwise use plain text. (NOTES: minimum 6 characters required by Java keytool PKCS12/JDK17 [DBACLD-252475]; must exceed 16 characters when fips enabled.)" >> ${USER_PROFILE_PROPERTY_FILE}
             echo "IER.KEYSTORE_PASSWORD=\"{Base64}<Required>\"" >> ${USER_PROFILE_PROPERTY_FILE}
             echo "" >> ${USER_PROFILE_PROPERTY_FILE}
         fi
@@ -4664,7 +4676,7 @@ element_val.ORACLE_URL_WITHOUT_WALLET_DIRECTORY=\"(DESCRIPTION=(ADDRESS=(PROTOCO
             echo "BAN.LTPA_PASSWORD=\"{Base64}<Required>\"" >> ${USER_PROFILE_PROPERTY_FILE}
             echo "" >> ${USER_PROFILE_PROPERTY_FILE}
             echo "## Provide a string for keystorePassword in the ibm-ban-secret that will be used when creating the keystore." >> ${USER_PROFILE_PROPERTY_FILE}
-            echo "## If password has special characters then Base64 encoded with {Base64} prefix, otherwise use plain text. (NOTES: BAN.KEYSTORE_PASSWORD must exceed 16 characters when fips enabled.)" >> ${USER_PROFILE_PROPERTY_FILE}
+            echo "## If password has special characters then Base64 encoded with {Base64} prefix, otherwise use plain text. (NOTES: minimum 6 characters required by Java keytool PKCS12/JDK17 [DBACLD-252475]; must exceed 16 characters when fips enabled.)" >> ${USER_PROFILE_PROPERTY_FILE}
             echo "BAN.KEYSTORE_PASSWORD=\"{Base64}<Required>\"" >> ${USER_PROFILE_PROPERTY_FILE}
             echo "" >> ${USER_PROFILE_PROPERTY_FILE}
 
@@ -7499,6 +7511,7 @@ function select_ldap_type(){
             *) echo "invalid option $REPLY";;
         esac
     done
+    printf "%s\n" "$REPLY"
 
     msgRed "You can change the parameter \"LDAP_SSL_ENABLED\" in the property file \"$LDAP_PROPERTY_FILE\" later. \"LDAP_SSL_ENABLED\" is \"TRUE\" by default."
 }
@@ -7528,6 +7541,7 @@ function select_profile_type(){
                 *) echo "invalid option $REPLY";;
             esac
         done
+        printf "%s\n" "$REPLY"
     else
         options_var=("small" "medium" "large")
         for i in ${!options_var[@]}; do
@@ -7631,6 +7645,7 @@ function select_db_type(){
             *) echo "invalid option $REPLY";;
         esac
     done
+    printf "%s\n" "$REPLY"
 
     if [[ $DB_TYPE != "postgresql-edb" ]]; then
         msgRed "You can change the parameter \"DATABASE_SSL_ENABLE\" in the property file \"$DB_SERVER_INFO_PROPERTY_FILE\" later. \"DATABASE_SSL_ENABLE\" is \"TRUE\" by default."
@@ -7791,6 +7806,7 @@ function select_baw_only(){
             *) echo "invalid option $REPLY";;
         esac
     done
+    printf "%s\n" "$REPLY"
 
     if [[ $PLATFORM_SELECTED == "other" ]]; then
         foundation_baw=("BAN" "RR" "UMS" "AE")

@@ -2515,14 +2515,14 @@ function select_deployment_type(){
                     options=("Production")
                     PS3='Enter a valid option [1]: '
                 else
-                    options=("Starter" "Production")
+                    options=("Starter (Deprecated)" "Production")
                     PS3='Enter a valid option [1 to 2]: '
                 fi
                 
                 select opt in "${options[@]}"
                 do
                     case $opt in
-                        "Starter")
+                        "Starter (Deprecated)")
                             DEPLOYMENT_TYPE="starter"
                             break
                             ;;

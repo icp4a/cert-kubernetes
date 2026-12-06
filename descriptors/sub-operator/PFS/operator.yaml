@@ -70,7 +70,7 @@ spec:
                 - ppc64le
       containers:
         - name: operator
-          image: icr.io/cpopen/icp4a-pfs-operator@sha256:aebe8f3cfaf2797b341c44d8696da5c9974ff5216ffc2d5eb6b70146477ca0ef
+          image: icr.io/cpopen/icp4a-pfs-operator@sha256:2852f90869a1947baa8aac5b957b142ba9af603f0387fa93d66077f388723017
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false

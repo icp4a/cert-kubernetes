@@ -84,6 +84,10 @@ ICP4ACLUSTER_CR_KIND_MAPPING_LIST=("ICP4ACluster" "Content" "InsightsEngine" "IC
 CONTENT_CR_KIND_MAPPING_LIST=("Content" "Foundation" "InsightsEngine")
 ODM_CR_KIND_MAPPING_LIST=("OperationalDecisionManager")
 
+# Set to "true" by compare_snapshot_post_restore when any [DIFF] is reported,
+# so the final migration banner can warn the operator instead of reporting a clean success.
+SNAPSHOT_DIFFS_FOUND="false"
+
 ################################################################################
 # Helper Functions
 # These functions use common.sh messaging functions for consistency
@@ -710,6 +714,12 @@ function execute_phased_edb_migration() {
                 info "  ✓ Phase 3: Restore - COMPLETED"
                 info "  Backup Location: $backup_dir"
                 printf "\n"
+                if [[ "$SNAPSHOT_DIFFS_FOUND" == "true" ]]; then
+                    warning "The post-restore snapshot comparison reported differences."
+                    warning "Review the [DIFF] sections before running upgradeDeployment:"
+                    warning "  $backup_dir/snapshot/diff_report.txt"
+                    printf "\n"
+                fi
                 info "You can now proceed with the CP4BA deployment upgrade."
                 printf "\n"
                 
@@ -1606,6 +1616,30 @@ function compare_snapshot_post_restore() {
         fi
         rm -f "$tmp_edb_rows" "$tmp_cnpg_rows"
 
+        # ── Views left in public ─────────────────────────────────────────────
+        # Step 3.5c moves views owned by the db owner into the owner schema.
+        # Any that remain in public are not resolvable as <owner>.<view>
+        # (e.g. ODM Decision Center fails with 'relation odmuser.baselinedtls
+        # does not exist'). The tables check above does not cover views.
+        if [[ -n "$db_owner" ]]; then
+            local stranded_views
+            stranded_views=$(${CLI_CMD} exec -n $SERVICES_NAMESPACE $CNPG_POD -- psql -U postgres \
+                -d "dbname='$db'" -t -A -c \
+                "SELECT viewname FROM pg_views
+                 WHERE schemaname = 'public'
+                   AND viewowner = \$\$${db_owner}\$\$
+                 ORDER BY viewname;" 2>/dev/null)
+            if [[ -n "$stranded_views" ]]; then
+                {
+                    echo "  [DIFF] views — owned by '${db_owner}' but left in public (apps using '${db_owner}.<view>' will fail):"
+                    echo "$stranded_views" | sed 's/^/    public./'
+                } >> "$REPORT"
+                db_pass=1
+            else
+                echo "  [OK]   no '${db_owner}' views left in public" >> "$REPORT"
+            fi
+        fi
+
         # ── Schema-level ACLs ────────────────────────────────────────────────
         ${CLI_CMD} exec -n $SERVICES_NAMESPACE $CNPG_POD -- psql -U postgres \
             -d "dbname='$db'" -t -A -c \
@@ -1652,6 +1686,7 @@ function compare_snapshot_post_restore() {
             warning "  ⚠ $db — differences found (see $REPORT)"
             echo "" >> "$REPORT"
             overall_pass=1
+            SNAPSHOT_DIFFS_FOUND="true"
         fi
 
     done  # for db
@@ -3284,6 +3319,33 @@ function restore_databases() {
                         2>/dev/null || true
                 done
             success "  ✓ Enum type schema alignment complete for '$db_owner' in '$db'"
+
+            # STEP 3.5c: Move views from public into the owner schema.
+            #
+            # Mirrors Steps 3.5a/3.5b. Without a search_path header in the dump,
+            # pg_restore creates views in public, while the EDB source had them in
+            # the owner schema (e.g. ODM: odmuser.baselineDTLS, odmuser.bomDTLS).
+            # Applications that qualify or resolve names against the owner schema
+            # (e.g. ODM Decision Center login init) then fail with "relation does not
+            # exist". Views reference their tables by OID, so moving the tables in
+            # Step 3.5a does not break them; this only aligns the view schema.
+            info "  Moving views from public schema into '$db_owner' schema (search_path alignment)..."
+            ${CLI_CMD} exec -n $SERVICES_NAMESPACE $CNPG_POD -- \
+                psql -U postgres -d "dbname='$db'" -t -A -c \
+                "SELECT viewname FROM pg_views
+                 WHERE schemaname = 'public'
+                   AND viewowner = \$\$${db_owner}\$\$;" \
+                2>/dev/null | while IFS= read -r vw; do
+                    [[ -z "$vw" ]] && continue
+                    info "    Moving to owner schema: public.${vw} → ${db_owner}.${vw}"
+                    ${CLI_CMD} exec -n $SERVICES_NAMESPACE $CNPG_POD -- \
+                        psql -U postgres -d "dbname='$db'" -c \
+                        "ALTER VIEW public.\"${vw}\" SET SCHEMA \"${db_owner}\";" \
+                        2>/dev/null \
+                        || warning "    ⚠ Could not move view public.${vw} to '${db_owner}' — verify manually"
+                done
+            success "  ✓ View schema alignment complete for '$db_owner' in '$db'"
+
         else
             info "Database '$db' is owned by postgres or owner unknown; skipping schema creation."
         fi
