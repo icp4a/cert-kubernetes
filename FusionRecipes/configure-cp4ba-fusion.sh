@@ -258,7 +258,9 @@ label_core_resources() {
     set +e
     initialization_cm="$($KC -n $cp4ba_ns get configmaps -o name | grep initialization-config | tr '/' ' ')"
     verification_cm="$($KC -n $cp4ba_ns get configmaps -o name | grep verification-config | tr '/' ' ')"
+    cpe_oidc_secret="$($KC -n $cp4ba_ns get secrets -o name | grep '[[:alnum:]-]*-cpe-zen-oidc-secret' | tr '/' ' ')"
     set -e
+    label_resource "$cp4ba_ns" ${cpe_oidc_secret:-"secrets" "-"} "cp4ba.ibm.com/backup-type=mandatory"
     label_resource "$cp4ba_ns" ${initialization_cm:-"configmaps" "-"} "cp4ba.ibm.com/backup-type=mandatory"
     label_resource "$cp4ba_ns" ${verification_cm:-"configmaps" "-"} "cp4ba.ibm.com/backup-type=mandatory"
     
