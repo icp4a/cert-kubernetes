@@ -16,7 +16,7 @@
 image:
   repository: icr.io/cpopen/cp4ba-install-upgrade
   pullPolicy: IfNotPresent
-  digest: "sha256:d1eba4e0f1c160bc3dc4fa93db36ac1f755620864b16e724b50241e7f938bd09"
+  digest: "sha256:b08747d1a8492c4ab72aa294b64c45700d18ed75d0e72b72c1ca169beb6ab181"
 
 
 #RBAC

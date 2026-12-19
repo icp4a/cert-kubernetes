@@ -754,6 +754,12 @@ rules:
       - core.ibmevents.ibm.com
     resources:
       - strimzipodsets/finalizers
+  - apiGroups:
+      - ''
+    resources:
+      - serviceaccounts/token
+    verbs:
+      - create
   - verbs:
       - get
       - list
