@@ -15,7 +15,7 @@ metadata:
   namespace: openshift-marketplace
 spec:
   displayName: "IBM BAW on Containers Catalog"
-  image: icr.io/cpopen/ibm-cs-bawautomation-catalog@sha256:25b53946ecebdf43795aeea27fe4065b756728a3148765a3e465f84f8279ba29
+  image: icr.io/cpopen/ibm-cs-bawautomation-catalog@sha256:e129246b71415b68a63081169fe080e58435869763e2c077594ce1984d993609
   publisher: IBM
   sourceType: grpc
   updateStrategy:

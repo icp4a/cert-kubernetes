@@ -50,7 +50,7 @@ spec:
         - /baw-operator
         args:
         - --leader-elect
-        image: icr.io/cpopen/icp4a-workflow-operator@sha256:97c9288c3a489b674d57c2ec71af12caed2607ac771d1c3884261b73cfa89a35
+        image: icr.io/cpopen/icp4a-workflow-operator@sha256:611456b4a6a855f2fcc6d0b5eda62020b9201ec4c09949ff97c290d1f943bb8d
         imagePullPolicy: IfNotPresent
         name: operator
         securityContext:

@@ -799,6 +799,12 @@ rules:
       - endpoints
       - secrets
       - persistentvolumeclaims
+  - apiGroups:
+      - ''
+    resources:
+      - serviceaccounts/token
+    verbs:
+      - create
   - verbs:
       - get
       - list
