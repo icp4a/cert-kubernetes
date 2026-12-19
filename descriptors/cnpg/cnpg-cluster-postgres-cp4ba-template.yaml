@@ -20,7 +20,7 @@ spec:
   instances: <INSTANCES>
   
   # IBM PostgreSQL 16 image v1.28.11
-  imageName: icr.io/cpopen/ibm-pg/ibm-pg-16:16.15-v28.4.11@sha256:b997cf29c77c5e8600beb42945dcdbe87cb929c6c6cde94fb9b25e0fc9027f0d
+  imageName: icr.io/cpopen/ibm-pg/ibm-pg-16:16.16-v28.4.12@sha256:636a6a485a1410f520aaa8cf6bee8079725675b14574a84a0dfa5c9d46103496
   
   postgresql:
     parameters:

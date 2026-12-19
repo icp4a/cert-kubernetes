@@ -1,26 +1,26 @@
 name: ibm-cp-automation
-version: 25.0.8
-description: Generated from CASE ibm-cp-automation version 25.0.8 on 2026-15-04 06:24:59
+version: 25.0.9
+description: Generated from CASE ibm-cp-automation version 25.0.9 on 2026-13-12 06:24:59
   PDT
 cases:
 - name: ibm-cp-automation
-  version: 25.0.8
+  version: 25.0.9
   launch: true
   catalogGeneration:
     ocMirror:
       disableMerge: true
 - name: ibm-bts-bundle
-  version: 1.0.42
+  version: 1.0.43
   catalogGeneration:
     ocMirror:
       disableMerge: true
 - name: ibm-cs-install
-  version: 4.19.5
+  version: 4.19.6
   catalogGeneration:
     ocMirror:
       disableMerge: true
 - name: ibm-cs-iam
-  version: 4.18.4
+  version: 4.18.5
   catalogGeneration:
     ocMirror:
       disableMerge: true
@@ -45,27 +45,27 @@ cases:
     ocMirror:
       disableMerge: true
 - name: ibm-cert-manager
-  version: 4.2.26
-  catalogGeneration:
-    ocMirror:
-      disableMerge: true
-- name: ibm-zen
-  version: 6.10.8+20260929.112719.45
-  catalogGeneration:
-    ocMirror:
-      disableMerge: true
-- name: ibm-licensing
   version: 4.2.27
   catalogGeneration:
     ocMirror:
       disableMerge: true
+- name: ibm-zen
+  version: 6.10.10+20261204.193159.51
+  catalogGeneration:
+    ocMirror:
+      disableMerge: true
+- name: ibm-licensing
+  version: 4.2.28
+  catalogGeneration:
+    ocMirror:
+      disableMerge: true
 - name: ibm-cp-fncm-case
-  version: 5.7.6
+  version: 5.7.8
   catalogGeneration:
     ocMirror:
       disableMerge: true
 - name: ibm-pg-operator
-  version: 28.4.11
+  version: 28.4.12
   catalogGeneration:
     ocMirror:
       disableMerge: true

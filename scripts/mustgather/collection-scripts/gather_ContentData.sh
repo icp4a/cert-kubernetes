@@ -226,6 +226,108 @@ copy_files_from_pod () {
     fi
 }
 
+
+####################################################################################################
+# Helper function to copy matching files without tar
+####################################################################################################
+
+copy_matching_files_without_tar () {
+
+  local POD_NAME="${1}"
+  local SOURCE_DIR="${2}"
+  local FILE_PATTERN="${3}"
+  local DEST_DIR="${4}"
+  local INDENT="${5}"
+  local RECURSIVE="${6}"
+
+  mkdir -p "${DEST_DIR}"
+
+  echo "${INDENT}Copying ${FILE_PATTERN} from ${SOURCE_DIR} in pod ${POD_NAME}" | printAndLog
+
+  if [ "${RECURSIVE}" = "recursive" ]; then
+    FIND_CMD="find '${SOURCE_DIR}' -type f -name '${FILE_PATTERN}'"
+  else
+    FIND_CMD="find '${SOURCE_DIR}' -maxdepth 1 -type f -name '${FILE_PATTERN}'"
+  fi
+
+  FILES=$(
+    ${EXE} exec -n "${NAMESPACE}" "${POD_NAME}" -- sh -c "${FIND_CMD}" \
+      2>/dev/null | cleanOutput
+  )
+
+  if [ -z "${FILES}" ]; then
+    echo "${INDENT} No matching files found" | printAndLog
+    return
+  fi
+
+  for FILE in ${FILES}; do
+
+    RELATIVE_PATH=$(echo "${FILE}" | sed "s#^${SOURCE_DIR}/##")
+
+    TARGET_DIR="${DEST_DIR}/$(dirname "${RELATIVE_PATH}")"
+
+    mkdir -p "${TARGET_DIR}"
+
+    ${EXE} exec -n "${NAMESPACE}" "${POD_NAME}" -- cat "${FILE}" \
+      > "${TARGET_DIR}/$(basename "${FILE}")" 2>/dev/null
+
+    if [ $? -eq 0 ]; then
+      echo "${INDENT} Successfully copied ${FILE}" | printAndLog
+    else
+      rm -f "${TARGET_DIR}/$(basename "${FILE}")"
+      echo "${INDENT} Warning: Failed to copy ${FILE}" | printAndLog
+    fi
+
+  done
+}
+
+collect_mcp_server () {
+
+  local DEPLOYMENT_NAME="${1}"
+
+  echo "Checking for ${DEPLOYMENT_NAME} pods..." | printAndLog
+
+  OWNERS=$(get_unique_owners "${DEPLOYMENT_NAME}")
+
+  if [ -n "${OWNERS}" ]; then
+
+    for OWNER in ${OWNERS}; do
+
+      MCP_POD=$(get_first_running_pod "${OWNER}")
+
+      if [ -n "${MCP_POD}" ]; then
+
+        echo " Found ${DEPLOYMENT_NAME} pod: ${MCP_POD} (owner: ${OWNER})" | printAndLog
+
+        MCP_DIR="${LOGDIR}/${OWNER}"
+
+        copy_matching_files_without_tar \
+            "${MCP_POD}" \
+            "/app/ccx_mcp_server" \
+            "version.json" \
+            "${MCP_DIR}/version" \
+            " " 
+  
+        copy_matching_files_without_tar \
+          "${MCP_POD}" \
+          "/app/logs" \
+          "*.log" \
+          "${MCP_DIR}/logs" \
+          " " \
+          "recursive"
+
+        printDoneAndLog
+
+      fi
+
+    done
+
+  else
+
+    echo " No ${DEPLOYMENT_NAME} pods found" | printAndLog
+
+  fi
+}
 ####################################################################################################
 # Helper function to get unique owner names (deployments or statefulsets) from pods
 ####################################################################################################
@@ -520,6 +622,80 @@ if [ -n "${TM_OWNERS}" ]; then
 else
     echo "  No tm-deploy pods found" | printAndLog
 fi
+
+
+###############################################################################
+# MCP Servers
+###############################################################################
+
+collect_mcp_server "ibm-core-mcp-server-deploy"
+
+collect_mcp_server "ibm-guided-search-mcp-server-deploy"
+
+collect_mcp_server "ibm-legal-hold-mcp-server-deploy"
+
+collect_mcp_server "ibm-redaction-mcp-server-deploy"
+
+###############################################################################
+# Reasoning Service
+###############################################################################
+
+echo "Checking for reasoning-service-deploy pods..." | printAndLog
+
+REASONING_OWNERS=$(get_unique_owners "reasoning-service-deploy")
+
+if [ -n "${REASONING_OWNERS}" ]; then
+  for OWNER in ${REASONING_OWNERS}; do
+
+    REASONING_POD=$(get_first_running_pod "${OWNER}")
+
+    if [ -n "${REASONING_POD}" ]; then
+
+      echo " Found reasoning service pod: ${REASONING_POD} (owner: ${OWNER})" | printAndLog
+
+      REASONING_DIR="${LOGDIR}/${OWNER}"
+
+      # Version information
+      copy_matching_files_without_tar \
+        "${REASONING_POD}" \
+        "/app/ccx_mcp_server" \
+        "version.json" \
+        "${REASONING_DIR}/version" \
+        " "
+
+      # JSON config
+      copy_matching_files_without_tar \
+        "${REASONING_POD}" \
+        "/app/config" \
+        "*.json" \
+        "${REASONING_DIR}/config" \
+        " "
+
+      # TXT config
+      copy_matching_files_without_tar \
+        "${REASONING_POD}" \
+        "/app/config" \
+        "*.txt" \
+        "${REASONING_DIR}/config" \
+        " "
+
+      # All log files under /app/logs
+      copy_matching_files_without_tar \
+        "${REASONING_POD}" \
+        "/app/logs" \
+        "*.log" \
+        "${REASONING_DIR}/logs" \
+        " " \
+        "recursive"
+
+      printDoneAndLog
+
+    fi
+  done
+else
+  echo " No reasoning-service-deploy pods found" | printAndLog
+fi
+
 
 # ---------------------------------------------------------------------------
 # IBM Content Operator
