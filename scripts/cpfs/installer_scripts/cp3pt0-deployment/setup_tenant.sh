@@ -475,6 +475,12 @@ function install_nss() {
     if [ $PREVIEW_MODE -eq 0 ]; then
         wait_for_csv "$OPERATOR_NS" "ibm-namespace-scope-operator"
         wait_for_operator "$OPERATOR_NS" "ibm-namespace-scope-operator"
+
+        # NSS operator only caches ConfigMaps with label managedby-namespace-scope=true.
+        # If namespace-scope ConfigMap was pre-created without the label, NSS fails with 'already exists'.
+        if [[ ! -z "$(${OC} get configmap namespace-scope -n ${OPERATOR_NS} --ignore-not-found -o name)" ]]; then
+            ${OC} label configmap namespace-scope -n ${OPERATOR_NS} managedby-namespace-scope=true --overwrite
+        fi
     fi
 
     # namespaceMembers should at least have Bedrock operators' namespace

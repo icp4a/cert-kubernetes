@@ -17,7 +17,7 @@ spec:
   displayName: ibm-baw-operator
   publisher: IBM
   sourceType: grpc
-  image: preprod.icr.io/cpopen/ibm-cs-bawautomation-catalog@sha256:4da00d9e198bd64eba329c167510f5db8071c4206cdbba2bf8c8cca15802ef32
+  image: preprod.icr.io/cpopen/ibm-cs-bawautomation-catalog@sha256:ce959601407a5263c79c5fbdb6f0b4c7b3399c0d22bc0b260fc7b2ead4a848ab
   updateStrategy:
     registryPoll:
       interval: 45m
